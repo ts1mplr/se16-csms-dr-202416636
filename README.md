@@ -57,3 +57,41 @@ end_time: Thời điểm kết thúc phiên sạc.
 energy_consumed: Sản lượng điện tiêu thụ (kWh)
 
 total_cost: Tổng tiền
+
+
+
+---
+
+## Backend (FastAPI + PostgreSQL + Redis)
+
+### Chạy
+```bash
+cp .env.example .env          # chỉnh giá trị nếu cần
+docker compose up --build     # db + redis + backend  ->  http://localhost:8000/docs
+```
+Chạy local không Docker: `docker compose up db redis -d`, rồi
+```bash
+cd backend
+python -m venv .venv && .venv\Scripts\activate
+pip install -r requirements-dev.txt
+uvicorn app.main:app --reload
+pytest                         # test dùng SQLite + fakeredis
+```
+Khi khởi động backend tự tạo bảng, tạo admin (`ADMIN_USERNAME` / `ADMIN_PASSWORD`) và 3 trạm demo (`SEED_DEMO_DATA`).
+
+### API (prefix `/api`, Swagger tại `/docs`)
+| Nhóm | Endpoint |
+|---|---|
+| Auth | `POST /auth/register`, `POST /auth/login` (form OAuth2 → JWT), `POST /auth/logout` (thu hồi token qua Redis) |
+| Users | `GET /users/me`, `POST /users/me/topup`; admin: `GET /users`, `POST /users/{id}/topup`, `PATCH /users/{id}` |
+| Stations | `GET /stations` (lọc `q`, `lat`/`lng`/`radius_km`, `available_only`), `GET /stations/{id}`; admin: `POST`, `PATCH`, `DELETE`, `POST /stations/{id}/connectors` |
+| Connectors | `GET /connectors/{id}`; admin: `PATCH` (giá / Available↔Maintenance), `DELETE` |
+| Transactions | `POST /transactions/start`, `POST /transactions/{id}/stop`, `GET /transactions/me`, `GET /transactions/me/active`, `GET /transactions/{id}`; admin: `GET /transactions` |
+| Admin | `GET /admin/stats` |
+| Health | `GET /health` |
+
+### Quy tắc nghiệp vụ
+- Bắt đầu sạc: cần số dư > 0, súng `Available`, user không có phiên khác → súng chuyển `Charging`.
+- Kết thúc: `energy_consumed = CHARGER_POWER_KW × thời gian × SIMULATION_SPEED / 3600`, `total_cost = energy × price_per_kwh`, trừ vào `balance`, súng về `Available`.
+- Chống đua: khoá hàng (`SELECT … FOR UPDATE`) + unique index một phiên đang chạy cho mỗi súng / mỗi user.
+- Không sửa/xoá súng đang sạc; không xoá trạm/súng đã có giao dịch.

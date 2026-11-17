@@ -1,4 +1,5 @@
 fastapi[standard]
+pydantic-settings
 sqlalchemy[asyncio]
 asyncpg
 pwdlib[argon2]
