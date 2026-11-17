@@ -92,11 +92,23 @@ class TransactionStart(BaseModel):
 class TransactionRead(ORMModel):
     transaction_id: int
     user_id: int
+    username: str
     connector_id: int
+    station_id: int
+    station_name: str
+    price_per_kwh: Number
     start_time: datetime
     end_time: datetime | None
     energy_consumed: Number | None
     total_cost: Number | None
+
+
+class ActiveTransactionRead(TransactionRead):
+    """Phiên sạc đang chạy kèm ước tính tại thời điểm hiện tại."""
+
+    estimated_energy: Number = Decimal("0")
+    estimated_cost: Number = Decimal("0")
+    server_time: datetime | None = None
 
 
 # ---------- Admin ----------

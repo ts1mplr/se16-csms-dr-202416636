@@ -67,8 +67,12 @@ total_cost: Tổng tiền
 ### Chạy
 ```bash
 cp .env.example .env          # chỉnh giá trị nếu cần
-docker compose up --build     # db + redis + backend  ->  http://localhost:8000/docs
+docker compose up --build     # db + redis + backend + frontend
 ```
+- Web: http://localhost:8080 (nginx phục vụ SPA và proxy `/api` tới backend)
+- API / Swagger: http://localhost:8000/docs
+- Tài khoản admin mặc định: `admin` / `admin12345` (đổi trong `.env`)
+
 Chạy local không Docker: `docker compose up db redis -d`, rồi
 ```bash
 cd backend
@@ -95,3 +99,12 @@ Khi khởi động backend tự tạo bảng, tạo admin (`ADMIN_USERNAME` / `A
 - Kết thúc: `energy_consumed = CHARGER_POWER_KW × thời gian × SIMULATION_SPEED / 3600`, `total_cost = energy × price_per_kwh`, trừ vào `balance`, súng về `Available`.
 - Chống đua: khoá hàng (`SELECT … FOR UPDATE`) + unique index một phiên đang chạy cho mỗi súng / mỗi user.
 - Không sửa/xoá súng đang sạc; không xoá trạm/súng đã có giao dịch.
+
+## Frontend (React + TypeScript + Vite)
+
+- Thư mục: `frontend/` — React 19, React Router, TanStack Query, Leaflet (bản đồ OpenStreetMap).
+- Chạy dev: `cd frontend && npm install && npm run dev` (http://localhost:5173, tự proxy `/api` tới `localhost:8000`; đổi bằng biến `VITE_API_PROXY`).
+- Build: `npm run build`.
+- Tính năng người dùng: bản đồ + danh sách trạm (tìm kiếm, gần tôi, chỉ trạm trống), chi tiết trạm, bắt đầu/dừng sạc với số liệu realtime, lịch sử, ví/nạp tiền.
+- Tính năng admin (`/admin`): thống kê, CRUD trạm & súng, quản lý người dùng (nạp tiền, cấp quyền), giao dịch (dừng phiên cưỡng bức).
+

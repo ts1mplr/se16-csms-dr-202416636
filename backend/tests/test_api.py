@@ -97,6 +97,8 @@ async def test_charging_flow(client, admin_h):
     assert (await client.get(f"/connectors/{c1}")).json()["status"] == "Charging"
     active = (await client.get("/transactions/me/active", headers=h)).json()
     assert active["transaction_id"] == tx["transaction_id"]
+    assert active["station_name"] == "Trụ test" and active["username"] == "carol"
+    assert active["price_per_kwh"] == 1000 and active["estimated_cost"] >= 0
 
     # Người khác không dừng được
     assert (await client.post(f"/transactions/{tx['transaction_id']}/stop", headers=h2)).status_code == 403

@@ -88,6 +88,24 @@ class Transaction(Base):
     user: Mapped[User] = relationship()
     connector: Mapped[Connector] = relationship()
 
+    # Các thuộc tính dẫn xuất dùng cho response; cần load sẵn user/connector/station
+    # (xem app.services.charging.TX_LOAD) vì async không lazy-load được.
+    @property
+    def username(self) -> str:
+        return self.user.username
+
+    @property
+    def station_id(self) -> int:
+        return self.connector.station_id
+
+    @property
+    def station_name(self) -> str:
+        return self.connector.station.station_name
+
+    @property
+    def price_per_kwh(self) -> Decimal:
+        return self.connector.price_per_kwh
+
     __table_args__ = (
         # Mỗi súng / mỗi user chỉ có tối đa 1 phiên sạc đang chạy (end_time IS NULL)
         Index(
