@@ -14,6 +14,8 @@ hashed_password: Mật khẩu
 
 balance: Số dư tiền trong ví.
 
+is_admin: Định danh quản trị viên (True: Admin, False: User).
+
 2. Bảng ChargingStation
 Đại diện cho phần thân trụ vật lý.
 
