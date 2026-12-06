@@ -33,8 +33,13 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 class TopUpIn(BaseModel):
-    amount: Decimal = Field(gt=0, le=Decimal("100000000.00"))
+    amount: int = Field(gt=0, le=100_000_000)
 
 
 # --------------------------------- Station ---------------------------------
@@ -57,6 +62,7 @@ class ChargerOut(BaseModel):
     is_charging: bool
     reserved_now: bool
     next_reservation: ReservationBrief | None = None
+    reservations: list[ReservationBrief] = []
     active_session: ActiveSessionBrief | None = None
 
 

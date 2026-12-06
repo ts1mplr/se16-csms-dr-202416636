@@ -42,11 +42,17 @@ export default function ChargerCard({
                 </p>
             )}
 
-            {!charger.active_session && charger.next_reservation && (
-                <p className="mt-2 text-xs text-slate-500">
-                    Lượt đặt kế tiếp: {formatTime(charger.next_reservation.start_time)} –{' '}
-                    {formatTime(charger.next_reservation.end_time)}
-                </p>
+            {charger.reservations && charger.reservations.length > 0 && (
+                <div className="mt-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+                    <p className="font-medium text-slate-700">Lịch đã đặt:</p>
+                    <ul className="mt-1 space-y-0.5">
+                        {charger.reservations.map((res) => (
+                            <li key={res.id}>
+                                {formatTime(res.start_time)} – {formatTime(res.end_time)}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
             )}
 
             {charger.reserved_now && !isMine && !charger.is_charging && (

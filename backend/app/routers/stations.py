@@ -1,4 +1,5 @@
 from datetime import datetime
+import unicodedata
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -55,6 +56,10 @@ def charger_to_out(
             if upcoming is not None
             else None
         ),
+        reservations=[
+            ReservationBrief(id=r.id, start_time=r.start_time, end_time=r.end_time)
+            for r in reservations
+        ],
         active_session=(
             ActiveSessionBrief(
                 id=active_session.id,
@@ -122,16 +127,22 @@ async def build_station_detail(db: AsyncSession, station: Station) -> StationDet
     )
 
 
+def normalize_vi(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    without_marks = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return without_marks.replace("đ", "d")
+
+
 @router.get("", response_model=list[StationOut])
 async def list_stations(
     db: DbSession,
     q: Annotated[str | None, Query(max_length=255)] = None,
 ) -> list[StationOut]:
     statement = select(Station).order_by(Station.address)
-    if q:
-        statement = statement.where(Station.address.ilike(f"%{q.strip()}%"))
-
     stations = list((await db.scalars(statement)).all())
+    if q and q.strip():
+        needle = normalize_vi(q.strip())
+        stations = [s for s in stations if needle in normalize_vi(s.address)]
     if not stations:
         return []
 

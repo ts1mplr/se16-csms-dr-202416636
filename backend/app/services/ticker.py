@@ -1,6 +1,6 @@
 import asyncio
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, or_, select
@@ -110,11 +110,45 @@ async def reconcile_all(db) -> None:
         await reconcile_charger(db, charger)
 
 
+async def auto_stop_expired_sessions(db, now: datetime) -> int:
+    """Ngắt mọi phiên sạc đã vượt quá thời lượng tối đa 2 giờ."""
+    max_duration = timedelta(hours=2)
+    sessions = (
+        await db.scalars(
+            select(ChargingSession).where(
+                ChargingSession.status == "charging",
+                ChargingSession.start_time <= now - max_duration,
+            )
+        )
+    ).all()
+
+    stopped = 0
+    for candidate in sessions:
+        charger = await db.get(Charger, candidate.charger_id, with_for_update=True)
+        if charger is None:
+            continue
+
+        session = await db.scalar(
+            select(ChargingSession)
+            .where(ChargingSession.id == candidate.id)
+            .with_for_update()
+        )
+        if session is None or session.status != "charging":
+            continue
+
+        ended_at = session.start_time + max_duration
+        await settle_session(db, charger, session, ended_at)
+        stopped += 1
+
+    return stopped
+
+
 async def run_cycle() -> None:
     async with AsyncSessionLocal() as db:
         try:
             now = datetime.now(timezone.utc)
             stopped = await auto_stop_for_next_reservation(db, now)
+            stopped += await auto_stop_expired_sessions(db, now)
             forfeited = await forfeit_no_show(db, now)
             await reconcile_all(db)
             await db.commit()

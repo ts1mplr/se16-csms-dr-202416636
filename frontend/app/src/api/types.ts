@@ -43,6 +43,7 @@ export interface Charger {
     is_charging: boolean
     reserved_now: boolean
     next_reservation: ReservationBrief | null
+    reservations?: ReservationBrief[]
     active_session: ActiveSessionBrief | null
 }
 

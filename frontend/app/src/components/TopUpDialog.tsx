@@ -23,8 +23,8 @@ export default function TopUpDialog({ open, onClose }: Props) {
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         const value = Number(amount)
-        if (!Number.isFinite(value) || value <= 0) {
-            setError('Số tiền nạp phải lớn hơn 0.')
+        if (!Number.isInteger(value) || value <= 0) {
+            setError('Số tiền nạp phải là số nguyên lớn hơn 0.')
             return
         }
         setBusy(true)
@@ -77,7 +77,7 @@ export default function TopUpDialog({ open, onClose }: Props) {
                         <input
                             type="number"
                             min={1}
-                            step={1000}
+                            step={1}
                             value={amount}
                             onChange={(event) => setAmount(event.target.value)}
                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base focus:border-sky-500 focus:outline-none"

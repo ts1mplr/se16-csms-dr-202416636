@@ -21,7 +21,7 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
 
     useEffect(() => {
         if (!charger) return
-        const startDate = roundUpToNextHalfHour(new Date())
+        const startDate = roundUpToNextHalfHour(new Date(Date.now() + 60 * 60 * 1000))
         const endDate = new Date(startDate.getTime() + 60 * 60 * 1000)
         setStart(toDateTimeInputValue(startDate))
         setEnd(toDateTimeInputValue(endDate))
@@ -43,6 +43,10 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
 
         if (!startDate || !endDate) {
             setError('Vui lòng chọn thời gian bắt đầu và kết thúc.')
+            return
+        }
+        if (startDate.getTime() < Date.now() + 60 * 60 * 1000 - 5000) {
+            setError('Chỉ được đặt trước ít nhất 1 tiếng.')
             return
         }
         if (endDate.getTime() - startDate.getTime() < 15 * 60 * 1000) {

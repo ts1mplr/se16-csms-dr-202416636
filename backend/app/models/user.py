@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Numeric, String, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..database import Base
@@ -8,6 +8,9 @@ from ..database import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("balance = TRUNC(balance)", name="ck_users_balance_integer"),
+    )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
@@ -16,5 +19,5 @@ class User(Base):
         Boolean, nullable=False, default=False, server_default=text("false")
     )
     balance: Mapped[Decimal] = mapped_column(
-        Numeric(12, 2), nullable=False, default=Decimal("0.00"), server_default=text("0.00")
+        Numeric(12, 0), nullable=False, default=Decimal("0"), server_default=text("0")
     )

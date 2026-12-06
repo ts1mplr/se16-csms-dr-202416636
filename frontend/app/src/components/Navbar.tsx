@@ -30,7 +30,7 @@ export default function Navbar() {
                     </NavLink>
                     {user && (
                         <NavLink to="/profile" className={navClass}>
-                            Ví của tôi
+                            Tài khoản
                         </NavLink>
                     )}
                     {user?.is_admin && (

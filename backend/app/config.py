@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 720
     tick_interval_seconds: int = 5
     cors_origins: str = "http://localhost:5174,http://localhost:5173"
+    admin_username: str = "admin"
+    admin_password: str = "admin123"
 
     # Quy tắc nghiệp vụ có thể tinh chỉnh qua biến môi trường
     min_reservation_minutes: int = 15

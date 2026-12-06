@@ -78,10 +78,6 @@ export default function LoginPage() {
                         Đăng ký ngay
                     </Link>
                 </p>
-                <p className="mt-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-                    Tài khoản seed: <span className="font-medium">admin / admin123</span> ·{' '}
-                    <span className="font-medium">user / user123</span>
-                </p>
             </div>
         </div>
     )

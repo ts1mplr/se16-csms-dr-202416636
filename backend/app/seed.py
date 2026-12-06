@@ -3,13 +3,9 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from .config import settings
 from .models import Charger, Station, User
 from .security import hash_password
-
-SEED_USERS = (
-    ("admin", "admin123", Decimal("5000000.00"), True),
-    ("user", "user123", Decimal("500000.00"), False),
-)
 
 SEED_STATIONS = (
     {
@@ -40,22 +36,93 @@ SEED_STATIONS = (
         "price_per_hour": Decimal("25000.00"),
         "chargers": ("RC-01", "RC-02"),
     },
+    {
+        "address": "Trạm sạc Lotte Center – 54 Liễu Giai, Ba Đình, Hà Nội",
+        "lat": Decimal("21.032200"),
+        "lon": Decimal("105.812600"),
+        "price_per_hour": Decimal("45000.00"),
+        "chargers": ("LC-01", "LC-02", "LC-03", "LC-04"),
+    },
+    {
+        "address": "Trạm sạc Vincom Bà Triệu – 191 Bà Triệu, Hai Bà Trưng, Hà Nội",
+        "lat": Decimal("21.011400"),
+        "lon": Decimal("105.849200"),
+        "price_per_hour": Decimal("38000.00"),
+        "chargers": ("BT-01", "BT-02"),
+    },
+    {
+        "address": "Trạm sạc Aeon Mall Long Biên – 27 Cổ Linh, Long Biên, Hà Nội",
+        "lat": Decimal("21.026800"),
+        "lon": Decimal("105.897500"),
+        "price_per_hour": Decimal("32000.00"),
+        "chargers": ("LB-01", "LB-02", "LB-03"),
+    },
+    {
+        "address": "Trạm sạc Aeon Mall Hà Đông – Dương Nội, Hà Đông, Hà Nội",
+        "lat": Decimal("20.990100"),
+        "lon": Decimal("105.751800"),
+        "price_per_hour": Decimal("30000.00"),
+        "chargers": ("HD-01", "HD-02", "HD-03"),
+    },
+    {
+        "address": "Trạm sạc Cầu Giấy – 241 Xuân Thủy, Cầu Giấy, Hà Nội",
+        "lat": Decimal("21.036500"),
+        "lon": Decimal("105.782400"),
+        "price_per_hour": Decimal("35000.00"),
+        "chargers": ("CG-01", "CG-02"),
+    },
+    {
+        "address": "Trạm sạc Mỹ Đình – 18 Lê Đức Thọ, Nam Từ Liêm, Hà Nội",
+        "lat": Decimal("21.028900"),
+        "lon": Decimal("105.764200"),
+        "price_per_hour": Decimal("36000.00"),
+        "chargers": ("MD-01", "MD-02", "MD-03"),
+    },
+    {
+        "address": "Trạm sạc Đống Đa – 2 Chùa Bộc, Đống Đa, Hà Nội",
+        "lat": Decimal("21.007800"),
+        "lon": Decimal("105.826800"),
+        "price_per_hour": Decimal("33000.00"),
+        "chargers": ("DD-01", "DD-02"),
+    },
+    {
+        "address": "Trạm sạc Hoàn Kiếm – 23 Phan Chu Trinh, Hoàn Kiếm, Hà Nội",
+        "lat": Decimal("21.023100"),
+        "lon": Decimal("105.855900"),
+        "price_per_hour": Decimal("50000.00"),
+        "chargers": ("HK-01", "HK-02"),
+    },
+    {
+        "address": "Trạm sạc Linh Đàm – KĐT Linh Đàm, Hoàng Mai, Hà Nội",
+        "lat": Decimal("20.963400"),
+        "lon": Decimal("105.827100"),
+        "price_per_hour": Decimal("28000.00"),
+        "chargers": ("LD-01", "LD-02", "LD-03"),
+    },
+    {
+        "address": "Trạm sạc Ocean Park – Đa Tốn, Gia Lâm, Hà Nội",
+        "lat": Decimal("20.991200"),
+        "lon": Decimal("105.943800"),
+        "price_per_hour": Decimal("30000.00"),
+        "chargers": ("OP-01", "OP-02", "OP-03", "OP-04"),
+    },
 )
 
 
 async def seed_all(db: AsyncSession) -> None:
     """Seed idempotent: chạy lại nhiều lần không nhân đôi dữ liệu."""
-    for username, password, balance, is_admin in SEED_USERS:
-        existing = await db.scalar(select(User.id).where(User.username == username))
-        if existing is None:
-            db.add(
-                User(
-                    username=username,
-                    password_hash=hash_password(password),
-                    is_admin=is_admin,
-                    balance=balance,
-                )
+    existing_admin = await db.scalar(
+        select(User.id).where(User.username == settings.admin_username)
+    )
+    if existing_admin is None:
+        db.add(
+            User(
+                username=settings.admin_username,
+                password_hash=hash_password(settings.admin_password),
+                is_admin=True,
+                balance=Decimal("5000000.00"),
             )
+        )
     await db.flush()
 
     for spec in SEED_STATIONS:

@@ -53,6 +53,40 @@ export default function MapPage() {
     }, [query])
 
     useEffect(() => {
+        if (!user) {
+            if (active && !active.isGuest) {
+                saveActiveSession(null)
+                setActive(null)
+            }
+            return
+        }
+        let cancelled = false
+        api<SessionInfo[]>('/sessions/me')
+            .then((sessions) => {
+                if (cancelled) return
+                const current = sessions.find((s) => s.status === 'charging')
+                if (current) {
+                    const stored: StoredSession = {
+                        id: current.id,
+                        chargerId: current.charger_id,
+                        stationId: current.station_id ?? undefined,
+                        chargerCode: current.charger_code ?? '',
+                        stationAddress: current.station_address ?? '',
+                        startTime: current.start_time,
+                        pricePerHour: current.price_per_hour ?? 0,
+                        isGuest: false,
+                    }
+                    saveActiveSession(stored)
+                    setActive(stored)
+                }
+            })
+            .catch(() => undefined)
+        return () => {
+            cancelled = true
+        }
+    }, [user])
+
+    useEffect(() => {
         const timer = window.setTimeout(() => {
             void fetchStations()
         }, 250)
@@ -192,7 +226,7 @@ export default function MapPage() {
                 <StationMap
                     stations={stations}
                     selected={selectedStation}
-                    onSelect={(station) => setSelectedId(station.id)}
+                    onSelect={(station) => setSelectedId(station ? station.id : null)}
                 />
 
                 {flash && (
@@ -214,7 +248,12 @@ export default function MapPage() {
                         <input
                             type="search"
                             value={query}
-                            onChange={(event) => setQuery(event.target.value)}
+                            onChange={(event) => {
+                                setQuery(event.target.value)
+                                if (selectedId !== null) {
+                                    setSelectedId(null)
+                                }
+                            }}
                             placeholder="Ví dụ: Hồ Tây, Times City..."
                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
                         />
@@ -242,17 +281,6 @@ export default function MapPage() {
                                     className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
                                 >
                                     Kết thúc phiên
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (active.stationId !== undefined) {
-                                            setSelectedId(active.stationId)
-                                        }
-                                    }}
-                                    className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100"
-                                >
-                                    Xem trụ
                                 </button>
                             </div>
                         </div>

@@ -36,8 +36,8 @@ async def create_reservation(
             status.HTTP_400_BAD_REQUEST,
             f"Thời lượng đặt trước tối đa {settings.max_reservation_hours} giờ.",
         )
-    if start < now - timedelta(seconds=5):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Thời gian bắt đầu không được ở trong quá khứ.")
+    if start < now + timedelta(hours=1) - timedelta(seconds=5):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Chỉ được đặt trước ít nhất 1 tiếng.")
 
     charger = await db.get(Charger, charger_id, with_for_update=True)
     if charger is None:

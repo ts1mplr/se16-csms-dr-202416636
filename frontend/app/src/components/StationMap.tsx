@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import L from 'leaflet'
-import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
+import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
 import type { Station } from '../api/types'
 import { formatVnd } from '../lib/format'
 
@@ -26,17 +26,27 @@ function FlyToStation({ station }: { station: Station | null }) {
 
     useEffect(() => {
         if (id !== undefined && lat !== undefined && lon !== undefined) {
-            map.flyTo([lat, lon] as [number, number], 15, { duration: 0.7 })
+            map.stop()
+            map.setView([lat, lon] as [number, number], Math.max(map.getZoom(), 15), {
+                animate: true,
+            })
         }
     }, [map, id, lat, lon])
 
     return null
 }
 
+function MapClickHandler({ onDeselect }: { onDeselect: () => void }) {
+    useMapEvents({
+        click: () => onDeselect(),
+    })
+    return null
+}
+
 interface Props {
     stations: Station[]
     selected: Station | null
-    onSelect: (station: Station) => void
+    onSelect: (station: Station | null) => void
 }
 
 export default function StationMap({ stations, selected, onSelect }: Props) {
@@ -52,6 +62,7 @@ export default function StationMap({ stations, selected, onSelect }: Props) {
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <FlyToStation station={selected} />
+            <MapClickHandler onDeselect={() => onSelect(null)} />
             {stations.map((station) => (
                 <Marker
                     key={station.id}

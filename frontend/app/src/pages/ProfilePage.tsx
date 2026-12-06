@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import type { ReactNode } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Payment, Reservation, SessionInfo } from '../api/types'
 import TopUpDialog from '../components/TopUpDialog'
@@ -233,7 +233,102 @@ export default function ProfilePage() {
                 )}
             </Section>
 
+            <Section title="Đổi mật khẩu">
+                <ChangePasswordForm />
+            </Section>
+
             <TopUpDialog open={topUpOpen} onClose={() => setTopUpOpen(false)} />
         </div>
+    )
+}
+
+function ChangePasswordForm() {
+    const [currentPassword, setCurrentPassword] = useState('')
+    const [newPassword, setNewPassword] = useState('')
+    const [confirmPassword, setConfirmPassword] = useState('')
+    const [busy, setBusy] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const [message, setMessage] = useState<string | null>(null)
+
+    const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault()
+        setError(null)
+        setMessage(null)
+
+        if (newPassword.length < 6) {
+            setError('Mật khẩu mới phải có ít nhất 6 ký tự.')
+            return
+        }
+        if (newPassword !== confirmPassword) {
+            setError('Xác nhận mật khẩu mới không khớp.')
+            return
+        }
+
+        setBusy(true)
+        try {
+            await api('/auth/change-password', {
+                method: 'POST',
+                body: {
+                    current_password: currentPassword,
+                    new_password: newPassword,
+                },
+            })
+            setMessage('Đổi mật khẩu thành công.')
+            setCurrentPassword('')
+            setNewPassword('')
+            setConfirmPassword('')
+        } catch (submitError) {
+            setError(errorMessage(submitError))
+        } finally {
+            setBusy(false)
+        }
+    }
+
+    return (
+        <form className="max-w-md space-y-3" onSubmit={handleSubmit}>
+            <label className="block text-sm font-medium text-slate-600">
+                Mật khẩu hiện tại
+                <input
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                />
+            </label>
+            <label className="block text-sm font-medium text-slate-600">
+                Mật khẩu mới
+                <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                />
+            </label>
+            <label className="block text-sm font-medium text-slate-600">
+                Xác nhận mật khẩu mới
+                <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                />
+            </label>
+
+            {error && <p className="text-sm text-rose-600">{error}</p>}
+            {message && <p className="text-sm text-emerald-600">{message}</p>}
+
+            <button
+                type="submit"
+                disabled={busy}
+                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-60"
+            >
+                {busy ? 'Đang cập nhật...' : 'Đổi mật khẩu'}
+            </button>
+        </form>
     )
 }
