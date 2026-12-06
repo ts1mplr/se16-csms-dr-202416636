@@ -1,0 +1,239 @@
+import { useCallback, useState } from 'react'
+import type { ReactNode } from 'react'
+import { api, errorMessage } from '../api/client'
+import type { Payment, Reservation, SessionInfo } from '../api/types'
+import TopUpDialog from '../components/TopUpDialog'
+import { useAuth } from '../context/AuthContext'
+import { usePolling } from '../hooks/usePolling'
+import { formatDateTime, formatVnd } from '../lib/format'
+
+const STATUS_LABEL: Record<string, string> = {
+    booked: 'Đang giữ chỗ',
+    closed: 'Đã đóng',
+    charging: 'Đang sạc',
+    completed: 'Hoàn tất',
+}
+
+function StatusPill({ status }: { status: string }) {
+    const active = status === 'booked' || status === 'charging'
+    return (
+        <span
+            className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${active ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-600'
+                }`}
+        >
+            {STATUS_LABEL[status] ?? status}
+        </span>
+    )
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+    return (
+        <section className="rounded-2xl bg-white p-5 shadow-sm">
+            <h2 className="text-base font-semibold text-slate-800">{title}</h2>
+            <div className="mt-3">{children}</div>
+        </section>
+    )
+}
+
+export default function ProfilePage() {
+    const { user, refresh } = useAuth()
+    const [topUpOpen, setTopUpOpen] = useState(false)
+    const [reservations, setReservations] = useState<Reservation[]>([])
+    const [sessions, setSessions] = useState<SessionInfo[]>([])
+    const [payments, setPayments] = useState<Payment[]>([])
+    const [error, setError] = useState<string | null>(null)
+    const [busyId, setBusyId] = useState<number | null>(null)
+
+    const load = useCallback(async () => {
+        try {
+            const [reservationList, sessionList, paymentList] = await Promise.all([
+                api<Reservation[]>('/reservations/me'),
+                api<SessionInfo[]>('/sessions/me'),
+                api<Payment[]>('/wallet/payments'),
+            ])
+            setReservations(reservationList)
+            setSessions(sessionList)
+            setPayments(paymentList)
+            setError(null)
+        } catch (loadError) {
+            setError(errorMessage(loadError))
+        }
+    }, [])
+
+    usePolling(load, 15000)
+
+    if (!user) return null
+
+    const cancelReservation = async (reservation: Reservation) => {
+        if (
+            !window.confirm(
+                `Huỷ lịch đặt trụ ${reservation.charger_code ?? ''}? Tiền hoàn phụ thuộc thời điểm huỷ ` +
+                '(≥ 1 giờ: 100%, dưới 1 giờ: 50%).',
+            )
+        ) {
+            return
+        }
+        setBusyId(reservation.id)
+        setError(null)
+        try {
+            await api(`/reservations/${reservation.id}/cancel`, { method: 'POST' })
+            await refresh()
+            await load()
+        } catch (cancelError) {
+            setError(errorMessage(cancelError))
+        } finally {
+            setBusyId(null)
+        }
+    }
+
+    return (
+        <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 p-6 text-white shadow">
+                <div>
+                    <p className="text-sm text-sky-100">Xin chào,</p>
+                    <h1 className="text-2xl font-bold">{user.username}</h1>
+                    <p className="mt-1 text-sm text-sky-100">
+                        Số dư ví giả lập:{' '}
+                        <span className="text-lg font-bold text-white">{formatVnd(user.balance)}</span>
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setTopUpOpen(true)}
+                    className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-sky-700 hover:bg-sky-50"
+                >
+                    + Nạp tiền
+                </button>
+            </div>
+
+            {error && (
+                <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
+            )}
+
+            <Section title="Lịch đặt trước của tôi">
+                {reservations.length === 0 ? (
+                    <p className="text-sm text-slate-500">Chưa có lịch đặt nào.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[760px] text-left text-sm">
+                            <thead className="text-xs uppercase tracking-wide text-slate-500">
+                                <tr>
+                                    <th className="py-2 pr-4">Trụ / Trạm</th>
+                                    <th className="py-2 pr-4">Khung giờ</th>
+                                    <th className="py-2 pr-4">Cọc</th>
+                                    <th className="py-2 pr-4">Đã hoàn</th>
+                                    <th className="py-2 pr-4">Trạng thái</th>
+                                    <th className="py-2" />
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {reservations.map((reservation) => (
+                                    <tr key={reservation.id}>
+                                        <td className="py-2 pr-4">
+                                            <p className="font-medium text-slate-800">{reservation.charger_code}</p>
+                                            <p className="text-xs text-slate-500">{reservation.station_address}</p>
+                                        </td>
+                                        <td className="py-2 pr-4 text-slate-600">
+                                            {formatDateTime(reservation.start_time)}
+                                            <br />
+                                            <span className="text-xs text-slate-400">
+                                                đến {formatDateTime(reservation.end_time)}
+                                            </span>
+                                        </td>
+                                        <td className="py-2 pr-4">{formatVnd(reservation.deposit_amount)}</td>
+                                        <td className="py-2 pr-4">{formatVnd(reservation.refund_amount)}</td>
+                                        <td className="py-2 pr-4">
+                                            <StatusPill status={reservation.status} />
+                                        </td>
+                                        <td className="py-2 text-right">
+                                            {reservation.status === 'booked' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void cancelReservation(reservation)}
+                                                    disabled={busyId === reservation.id}
+                                                    className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
+                                                >
+                                                    Huỷ
+                                                </button>
+                                            )}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Section>
+
+            <Section title="Phiên sạc của tôi">
+                {sessions.length === 0 ? (
+                    <p className="text-sm text-slate-500">Chưa có phiên sạc nào.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-left text-sm">
+                            <thead className="text-xs uppercase tracking-wide text-slate-500">
+                                <tr>
+                                    <th className="py-2 pr-4">Trụ / Trạm</th>
+                                    <th className="py-2 pr-4">Bắt đầu</th>
+                                    <th className="py-2 pr-4">Kết thúc</th>
+                                    <th className="py-2 pr-4">Tổng tiền</th>
+                                    <th className="py-2">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {sessions.map((session) => (
+                                    <tr key={session.id}>
+                                        <td className="py-2 pr-4">
+                                            <p className="font-medium text-slate-800">{session.charger_code}</p>
+                                            <p className="text-xs text-slate-500">{session.station_address}</p>
+                                        </td>
+                                        <td className="py-2 pr-4 text-slate-600">{formatDateTime(session.start_time)}</td>
+                                        <td className="py-2 pr-4 text-slate-600">{formatDateTime(session.end_time)}</td>
+                                        <td className="py-2 pr-4 font-medium">{formatVnd(session.total_amount)}</td>
+                                        <td className="py-2">
+                                            <StatusPill status={session.status} />
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Section>
+
+            <Section title="Lịch sử thanh toán">
+                {payments.length === 0 ? (
+                    <p className="text-sm text-slate-500">Chưa có giao dịch nào.</p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full min-w-[600px] text-left text-sm">
+                            <thead className="text-xs uppercase tracking-wide text-slate-500">
+                                <tr>
+                                    <th className="py-2 pr-4">Thời điểm</th>
+                                    <th className="py-2 pr-4">Trụ / Trạm</th>
+                                    <th className="py-2 pr-4">Phiên</th>
+                                    <th className="py-2 text-right">Số tiền</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100">
+                                {payments.map((payment) => (
+                                    <tr key={payment.id}>
+                                        <td className="py-2 pr-4 text-slate-600">{formatDateTime(payment.paid_at)}</td>
+                                        <td className="py-2 pr-4">
+                                            <p className="font-medium text-slate-800">{payment.charger_code}</p>
+                                            <p className="text-xs text-slate-500">{payment.station_address}</p>
+                                        </td>
+                                        <td className="py-2 pr-4 text-slate-500">#{payment.session_id}</td>
+                                        <td className="py-2 text-right font-medium">{formatVnd(payment.amount)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </Section>
+
+            <TopUpDialog open={topUpOpen} onClose={() => setTopUpOpen(false)} />
+        </div>
+    )
+}
