@@ -1,0 +1,8 @@
+node_modules
+dist
+.vscode
+
+.ruff_cache
+__pycache__
+.venv
+.env

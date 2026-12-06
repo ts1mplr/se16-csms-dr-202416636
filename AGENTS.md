@@ -1,929 +1,230 @@
-ĐẶC TẢ BACKEND – HỆ THỐNG QUẢN LÝ TRẠM SẠC XE ĐIỆN (MÔ PHỎNG)
-
-Phiên bản: 2.0
-Ngôn ngữ: Tiếng Việt
-Đối tượng: Coding Agent
-
-1. TECH STACK
-Thành phần	Công nghệ
-Backend Framework	FastAPI
-Programming Language	Python 3.12+
-ORM	SQLAlchemy 2.x Async
-Database	PostgreSQL
-Database Driver	asyncpg
-Migration	Alembic
-Password Hashing	pwdlib[argon2]
-Authentication	JWT
-Background Jobs	ARQ
-Message Broker / Job Queue	Redis
-Data Validation	Pydantic v2
-ASGI Server	Uvicorn
-Testing	Pytest + pytest-asyncio
-API Documentation	FastAPI OpenAPI
-1.1. Nguyên tắc kiến trúc
-
-Sử dụng kiến trúc Modular Monolith.
-
-Không chia thành microservices.
-
-Toàn bộ nghiệp vụ được xử lý trong một backend FastAPI, chia thành các module độc lập.
-
-Không tích hợp:
-
-OCPP.
-Thiết bị sạc vật lý.
-Giao thức điều khiển phần cứng.
-Cổng thanh toán thực tế.
-Hệ thống thông báo riêng.
-Hệ thống bảo trì riêng.
-2. DATABASE DESIGN TỐI GIẢN
-
-Sử dụng tổng cộng 6 bảng chính:
-
-Bảng	Chức năng
-users	Người dùng và số dư
-stations	Trạm sạc
-chargers	Trụ sạc
-reservations	Đặt trước
-charging_sessions	Phiên sạc
-transactions	Lịch sử biến động số dư
-
-Không tạo thêm các bảng:
-
-maintenance_records
-notifications
-wallet_transactions
-time_slots
-payment_methods
-charging_logs
-
-Lý do:
-
-Bảo trì được biểu diễn trực tiếp bằng trạng thái MAINTENANCE của charger.
-Thông báo có thể trả trực tiếp từ API hoặc frontend tự xử lý.
-transactions thay thế wallet_transactions.
-Lịch trống được tính từ reservations và charging_sessions.
-Không cần lưu phương thức thanh toán vì chỉ sử dụng ví giả lập.
-3. DATABASE SCHEMA
-
-Tất cả bảng sử dụng:
-
-Primary key: BIGINT.
-Foreign key rõ ràng.
-created_at: TIMESTAMP WITH TIME ZONE.
-updated_at: TIMESTAMP WITH TIME ZONE khi cần.
-Tiền tệ: NUMERIC(15,2).
-Thời gian: UTC.
-3.1. users
-Field	SQLAlchemy Type	Constraint	Mô tả
-id	BigInteger	PK	ID
-name	String(100)	NOT NULL	Họ tên
-email	String(255)	UNIQUE, NOT NULL	Email
-phone	String(20)	NULL	Số điện thoại
-hashed_password	String(255)	NOT NULL	Mật khẩu đã hash
-balance	Numeric(15,2)	NOT NULL, DEFAULT 0	Số dư
-role	Enum/String(20)	NOT NULL	CUSTOMER / ADMIN
-status	Enum/String(20)	NOT NULL	ACTIVE / BLOCKED
-created_at	DateTime(timezone=True)	NOT NULL	Ngày tạo
-updated_at	DateTime(timezone=True)	NOT NULL	Ngày cập nhật
-
-Quy tắc:
-
-Password sử dụng Argon2.
-Không trả hashed_password trong response.
-User mặc định có role CUSTOMER.
-Không cho phép user tự thay đổi role.
-Balance không được thay đổi trực tiếp từ API cập nhật thông tin cá nhân.
-Mọi biến động balance phải đi kèm một transaction.
-3.2. stations
-Field	SQLAlchemy Type	Constraint	Mô tả
-id	BigInteger	PK	ID trạm
-name	String(150)	NOT NULL	Tên trạm
-address	Text	NOT NULL	Địa chỉ
-latitude	Numeric(10,7)	NULL	Vĩ độ
-longitude	Numeric(10,7)	NULL	Kinh độ
-status	String(20)	NOT NULL	ACTIVE / INACTIVE
-created_at	DateTime(timezone=True)	NOT NULL	Ngày tạo
-updated_at	DateTime(timezone=True)	NOT NULL	Ngày cập nhật
-
-Một station có nhiều charger.
-
-3.3. chargers
-Field	SQLAlchemy Type	Constraint	Mô tả
-id	BigInteger	PK	ID trụ
-station_id	BigInteger	FK, NOT NULL	Trạm sở hữu
-name	String(100)	NOT NULL	Tên trụ
-power	Numeric(8,2)	NOT NULL	Công suất kW
-connector_type	String(50)	NOT NULL	Loại đầu sạc
-price_per_hour	Numeric(15,2)	NOT NULL	Giá mỗi giờ
-status	String(20)	NOT NULL	Trạng thái
-created_at	DateTime(timezone=True)	NOT NULL	Ngày tạo
-updated_at	DateTime(timezone=True)	NOT NULL	Ngày cập nhật
-
-Các trạng thái:
-
-FREE
-RESERVED
-CHARGING
-MAINTENANCE
-
-Bảo trì:
-
-Khi bắt đầu bảo trì, chuyển status thành MAINTENANCE.
-Không cho phép đặt trước hoặc bắt đầu sạc.
-Khi kết thúc bảo trì, tính lại trạng thái từ reservation và charging session.
-Không cần maintenance_records.
-3.4. reservations
-Field	SQLAlchemy Type	Constraint	Mô tả
-id	BigInteger	PK	ID
-user_id	BigInteger	FK, NOT NULL	Người đặt
-charger_id	BigInteger	FK, NOT NULL	Trụ được đặt
-start_time	DateTime(timezone=True)	NOT NULL	Bắt đầu dự kiến
-end_time	DateTime(timezone=True)	NOT NULL	Kết thúc dự kiến
-price_per_hour	Numeric(15,2)	NOT NULL	Giá tại thời điểm đặt
-deposit_amount	Numeric(15,2)	NOT NULL	Tiền cọc
-actual_start_time	DateTime(timezone=True)	NULL	Bắt đầu thực tế
-actual_end_time	DateTime(timezone=True)	NULL	Kết thúc thực tế
-actual_cost	Numeric(15,2)	NOT NULL, DEFAULT 0	Chi phí thực tế
-refunded_amount	Numeric(15,2)	NOT NULL, DEFAULT 0	Tiền hoàn
-additional_amount	Numeric(15,2)	NOT NULL, DEFAULT 0	Tiền thu thêm
-status	String(30)	NOT NULL	Trạng thái
-created_at	DateTime(timezone=True)	NOT NULL	Ngày tạo
-updated_at	DateTime(timezone=True)	NOT NULL	Ngày cập nhật
-
-Các trạng thái:
-
-CONFIRMED
-IN_PROGRESS
-COMPLETED
-CANCELLED
-NO_SHOW
-INTERRUPTED
-
-Không cần PENDING nếu toàn bộ thao tác tạo reservation và trừ tiền được thực hiện trong cùng một transaction database.
-
-Nếu transaction thất bại, reservation không được tạo.
-
-Lưu ý: Không cần trường reserved_hours vì có thể tính từ start_time và end_time.
-
-3.5. charging_sessions
-Field	SQLAlchemy Type	Constraint	Mô tả
-id	BigInteger	PK	ID phiên sạc
-user_id	BigInteger	FK, NOT NULL	Người sạc
-charger_id	BigInteger	FK, NOT NULL	Trụ sạc
-reservation_id	BigInteger	FK, UNIQUE, NULL	Reservation liên quan
-start_time	DateTime(timezone=True)	NOT NULL	Thời gian bắt đầu
-end_time	DateTime(timezone=True)	NULL	Thời gian kết thúc
-duration_minutes	Integer	NOT NULL, DEFAULT 0	Thời lượng
-price_per_hour	Numeric(15,2)	NOT NULL	Giá tại thời điểm sạc
-total_cost	Numeric(15,2)	NOT NULL, DEFAULT 0	Tổng tiền
-energy_consumed	Numeric(12,3)	NOT NULL, DEFAULT 0	Điện năng mô phỏng
-stop_reason	String(50)	NULL	Lý do dừng
-status	String(20)	NOT NULL	ACTIVE / COMPLETED
-
-reservation_id:
-
-NULL: Khách vãng lai.
-Có giá trị: Khách sử dụng reservation.
-
-Các stop_reason:
-
-USER_STOPPED
-RESERVATION_START
-ADMIN_STOPPED
-
-Một reservation chỉ được liên kết với tối đa một charging session.
-
-Một charger chỉ được có tối đa một charging session ACTIVE.
-
-Cần tạo partial unique index:
-
-sql
-CREATE UNIQUE INDEX uq_active_session_per_charger
-ON charging_sessions (charger_id)
-WHERE status = 'ACTIVE';
-
-3.6. transactions
-
-Một bảng duy nhất quản lý toàn bộ biến động số dư.
-
-Field	SQLAlchemy Type	Constraint	Mô tả
-id	BigInteger	PK	ID
-user_id	BigInteger	FK, NOT NULL	Người dùng
-reservation_id	BigInteger	FK, NULL	Reservation liên quan
-charging_session_id	BigInteger	FK, NULL	Session liên quan
-type	String(30)	NOT NULL	Loại giao dịch
-amount	Numeric(15,2)	NOT NULL	Số tiền
-balance_before	Numeric(15,2)	NOT NULL	Số dư trước
-balance_after	Numeric(15,2)	NOT NULL	Số dư sau
-idempotency_key	String(100)	UNIQUE, NOT NULL	Chống xử lý trùng
-description	Text	NULL	Mô tả
-created_at	DateTime(timezone=True)	NOT NULL	Thời gian
-
-Các type:
-
-TOP_UP
-RESERVATION_DEPOSIT
-RESERVATION_REFUND
-CHARGING_PAYMENT
-ADDITIONAL_CHARGE
-CANCELLATION_REFUND
-ADMIN_ADJUSTMENT
-
-Quy ước amount:
-
-Số dương: Cộng tiền.
-Số âm: Trừ tiền.
-
-Ví dụ:
-
-Type	Amount
-TOP_UP	+100000
-RESERVATION_DEPOSIT	-20000
-RESERVATION_REFUND	+10000
-CHARGING_PAYMENT	-10000
-ADDITIONAL_CHARGE	-10000
-
-Không được xóa transaction đã phát sinh.
-
-4. DATABASE RELATIONSHIPS
-text
-User
- ├── Reservation
- ├── ChargingSession
- └── Transaction
-
-Station
- └── Charger
-      ├── Reservation
-      └── ChargingSession
-
-Reservation
- ├── ChargingSession (0 hoặc 1)
- └── Transaction
-
-ChargingSession
- └── Transaction
-
-
-Các relationship trong SQLAlchemy cần hỗ trợ async loading.
-
-Không sử dụng lazy loading đồng bộ gây lỗi MissingGreenlet.
-
-Ưu tiên selectinload hoặc explicit queries.
-
-5. DATABASE INDEX VÀ CONSTRAINT
-
-Bắt buộc triển khai:
-
-Users
-UNIQUE(email)
-Chargers
-INDEX(station_id)
-INDEX(status)
-Reservations
-INDEX(user_id)
-INDEX(charger_id, start_time, end_time)
-INDEX(status, start_time)
-
-Không cho phép hai reservation đang có hiệu lực bị overlap trên cùng một charger.
-
-Sử dụng PostgreSQL exclusion constraint trên khoảng thời gian [start_time, end_time) với điều kiện status thuộc:
-
-CONFIRMED
-IN_PROGRESS
-
-Có thể sử dụng btree_gist extension.
-
-Ví dụ:
-
-sql
-CREATE EXTENSION IF NOT EXISTS btree_gist;
-
-ALTER TABLE reservations
-ADD CONSTRAINT no_overlapping_reservations
-EXCLUDE USING gist (
-    charger_id WITH =,
-    tstzrange(start_time, end_time, '[)') WITH &&
-)
-WHERE (status IN ('CONFIRMED', 'IN_PROGRESS'));
-
-
-Khoảng [) cho phép reservation kết thúc đúng lúc reservation tiếp theo bắt đầu.
-
-Charging Sessions
-INDEX(user_id)
-INDEX(charger_id)
-INDEX(status)
-INDEX(start_time)
-UNIQUE(reservation_id) khi reservation_id IS NOT NULL.
-Partial unique index cho session ACTIVE trên mỗi charger.
-Transactions
-INDEX(user_id, created_at)
-UNIQUE(idempotency_key)
-6. AUTHENTICATION
-
-Sử dụng:
-
-FastAPI OAuth2 Password Bearer.
-JWT access token.
-pwdlib[argon2].
-
-Cài đặt:
-
-bash
-pip install "pwdlib[argon2]" PyJWT
-
-
-Password hashing:
-
-python
-from pwdlib import PasswordHash
-
-password_hash = PasswordHash.recommended()
-
-hashed_password = password_hash.hash(password)
-
-is_valid = password_hash.verify(
-    password,
-    hashed_password
-)
-
-
-Không lưu password gốc.
-
-JWT chứa:
-
-sub: user_id
-role
-exp
-
-Không lưu thông tin nhạy cảm trong JWT.
-
-7. MODULE API
-7.1. Authentication
-Method	Endpoint	Chức năng
-POST	/api/auth/register	Đăng ký
-POST	/api/auth/login	Đăng nhập
-GET	/api/auth/me	Thông tin hiện tại
-7.2. Users
-Method	Endpoint	Chức năng
-GET	/api/users/me	Hồ sơ
-PATCH	/api/users/me	Cập nhật hồ sơ
-GET	/api/users/me/balance	Số dư
-GET	/api/users/me/transactions	Lịch sử giao dịch
-GET	/api/users/me/reservations	Lịch sử đặt
-GET	/api/users/me/sessions	Lịch sử sạc
-7.3. Wallet
-Method	Endpoint	Chức năng
-POST	/api/wallet/top-up	Nạp tiền giả lập
-GET	/api/wallet	Xem ví
-GET	/api/wallet/transactions	Lịch sử ví
-7.4. Stations
-Method	Endpoint	Chức năng
-GET	/api/stations	Danh sách trạm
-GET	/api/stations/{id}	Chi tiết
-POST	/api/stations	Tạo trạm
-PATCH	/api/stations/{id}	Cập nhật
-DELETE	/api/stations/{id}	Xóa
-7.5. Chargers
-Method	Endpoint	Chức năng
-GET	/api/chargers	Danh sách trụ
-GET	/api/chargers/{id}	Chi tiết
-GET	/api/chargers/{id}/availability	Lịch trống
-POST	/api/chargers	Tạo trụ
-PATCH	/api/chargers/{id}	Cập nhật
-PATCH	/api/chargers/{id}/status	Cập nhật trạng thái
-7.6. Reservations
-Method	Endpoint	Chức năng
-POST	/api/reservations	Đặt trước
-GET	/api/reservations	Danh sách của user
-GET	/api/reservations/{id}	Chi tiết
-POST	/api/reservations/{id}/cancel	Hủy đặt trước
-7.7. Charging Sessions
-Method	Endpoint	Chức năng
-POST	/api/charging-sessions/start	Bắt đầu sạc
-POST	/api/charging-sessions/{id}/stop	Kết thúc sạc
-GET	/api/charging-sessions	Danh sách phiên sạc
-GET	/api/charging-sessions/{id}	Chi tiết
-7.8. Admin
-Method	Endpoint	Chức năng
-GET	/api/admin/dashboard	Tổng quan
-GET	/api/admin/users	Danh sách user
-PATCH	/api/admin/users/{id}/status	Khóa tài khoản
-GET	/api/admin/revenue	Doanh thu
-GET	/api/admin/transactions	Tất cả giao dịch
-GET	/api/admin/reservations	Tất cả reservation
-GET	/api/admin/sessions	Tất cả session
-8. BUSINESS LOGIC: RESERVATION
-8.1. Tạo reservation
-
-Request:
-
-json
-{
-  "charger_id": 1,
-  "start_time": "2026-12-05T08:00:00Z",
-  "end_time": "2026-12-05T09:00:00Z"
-}
-
-
-Quy trình:
-
-Kiểm tra người dùng.
-Kiểm tra thời gian.
-Kiểm tra charger.
-Kiểm tra station ACTIVE.
-Kiểm tra charger không MAINTENANCE.
-Kiểm tra overlap.
-Khóa bản ghi user và charger khi cần.
-Đọc giá sạc hiện tại.
-Tính tiền cọc.
-Kiểm tra balance.
-Trừ tiền.
-Tạo reservation.
-Tạo transaction.
-Đưa reservation vào Redis queue.
-Commit database.
-
-Công thức:
-
-text
-duration_hours = (end_time - start_time) / 3600
-
-deposit_amount = duration_hours * price_per_hour
-
-
-Backend tự lấy giá từ database.
-
-Không tin tưởng amount do frontend truyền lên.
-
-8.2. Hủy reservation
-Chỉ chủ reservation hoặc ADMIN được hủy.
-Chỉ hủy khi chưa bắt đầu.
-Hoàn lại tiền cọc theo chính sách.
-Chuyển trạng thái CANCELLED.
-Hủy background job tương ứng nếu có thể.
-Job cũ nếu vẫn chạy phải kiểm tra trạng thái trước khi xử lý.
-9. BUSINESS LOGIC: CHARGING SESSION
-9.1. Khách vãng lai
-
-Request:
-
-json
-{
-  "charger_id": 1
-}
-
-
-Quy trình:
-
-Kiểm tra charger FREE.
-Kiểm tra không có session ACTIVE.
-Kiểm tra không có reservation đang đến hạn.
-Kiểm tra số dư đủ điều kiện.
-Kiểm tra lịch reservation tiếp theo.
-Tạo session.
-Chuyển charger thành CHARGING.
-
-Không cần reservation_id.
-
-9.2. Khách có reservation
-
-Request:
-
-json
-{
-  "charger_id": 1,
-  "reservation_id": 10
-}
-
-
-Quy trình:
-
-Kiểm tra reservation thuộc user.
-Kiểm tra reservation CONFIRMED.
-Kiểm tra thời gian check-in hợp lệ.
-Kiểm tra charger.
-Tạo charging session.
-Chuyển reservation thành IN_PROGRESS.
-Chuyển charger thành CHARGING.
-
-Không cho phép khách sử dụng reservation của người khác.
-
-9.3. Kết thúc phiên sạc
-
-Khi khách chủ động kết thúc:
-
-Khóa charging session.
-Kiểm tra ACTIVE.
-Ghi end_time.
-Tính duration.
-Tính actual_cost.
-Thanh toán hoặc hoàn tiền.
-Cập nhật session COMPLETED.
-Cập nhật reservation nếu có.
-Tính lại trạng thái charger.
-Commit.
-
-Công thức:
-
-text
-duration_minutes = elapsed_seconds / 60
-
-actual_cost = duration_minutes / 60 * price_per_hour
-
-
-Điện năng mô phỏng:
-
-text
-energy_consumed = power * duration_minutes / 60
-
-
-Không sử dụng giá hiện tại của charger để tính tiền phiên cũ. Luôn dùng price_per_hour đã snapshot trong session.
-
-10. CHÍNH SÁCH THANH TOÁN
-10.1. Khách đặt trước
-
-Ví dụ:
-
-Giá: 20.000đ/giờ.
-Đặt trước: 1 giờ.
-Cọc: 20.000đ.
-Sạc thực tế: 30 phút.
-Chi phí: 10.000đ.
-Hoàn: 10.000đ.
-text
-refund = max(0, deposit - actual_cost)
-
-additional = max(0, actual_cost - deposit)
-
-10.2. Khách sạc quá giờ
-
-Ví dụ:
-
-Đặt 1 giờ.
-Cọc 20.000đ.
-Sạc thực tế 90 phút.
-Chi phí 30.000đ.
-Thu thêm 10.000đ.
-
-Nếu không đủ tiền để thanh toán phần phát sinh:
-
-Không tạo số dư âm.
-Không được bỏ qua khoản nợ.
-Ghi nhận phần tiền chưa thu được trong trạng thái xử lý phù hợp của nghiệp vụ.
-
-Để giữ database tối giản, phiên bản đầu nên yêu cầu user có đủ số dư dự phòng khi bắt đầu sạc đặt trước, hoặc cấu hình chính sách giới hạn số tiền sạc thêm.
-
-10.3. Khách vãng lai
-Không cần đặt cọc.
-Kiểm tra số dư trước khi bắt đầu.
-Tính tiền khi kết thúc.
-Trừ tiền một lần.
-Ghi transaction.
-
-Không cho phép frontend tự cập nhật balance.
-
-11. BACKGROUND JOBS: REDIS + ARQ
-
-Sử dụng ARQ để xử lý các tác vụ chạy nền.
-
-Cài đặt:
-
-bash
-pip install arq redis
-
-
-Redis được dùng làm queue và lưu trữ thông tin job.
-
-Không dùng Redis làm nguồn dữ liệu chính cho reservation hoặc charging session.
-
-PostgreSQL luôn là nguồn dữ liệu chính.
-
-11.1. Các background jobs
-Job	Nhiệm vụ
-start_reservation	Xử lý khi reservation bắt đầu
-expire_reservation	Xử lý reservation quá hạn
-stop_charging_session	Tự động ngắt phiên sạc
-sync_charger_status	Đồng bộ trạng thái trụ
-recover_pending_jobs	Khôi phục các job bị bỏ lỡ
-11.2. Tạo job khi reservation được xác nhận
-
-Sau khi tạo reservation thành công:
-
-python
-await redis.enqueue_job(
-    "start_reservation",
-    reservation_id,
-    _defer_until=start_time,
-    _job_id=f"reservation:{reservation_id}:start",
-)
-
-
-Tên hàm và cấu hình chính xác phải tuân theo phiên bản ARQ được cài đặt.
-
-Không enqueue job trước khi transaction database commit thành công.
-
-Nếu Redis gặp sự cố sau khi commit:
-
-Reservation vẫn được lưu.
-Recovery worker phải tìm và enqueue lại các reservation chưa được xử lý.
-11.3. Logic start_reservation
-text
-FUNCTION start_reservation(reservation_id):
-
-    1. Load reservation.
-
-    2. Lock reservation and charger.
-
-    3. Check status = CONFIRMED.
-
-    4. Check current time >= start_time.
-
-    5. Find ACTIVE charging session on charger.
-
-    6. If exists:
-         Stop the active session.
-         Calculate actual cost.
-         Settle payment/refund.
-         Mark session COMPLETED.
-
-    7. Check reservation is still valid.
-
-    8. Update charger status = RESERVED.
-
-    9. Commit transaction.
-
-
-Job phải idempotent.
-
-Nếu job được chạy hai lần thì không được:
-
-Ngắt phiên sạc hai lần.
-Trừ tiền hai lần.
-Hoàn tiền hai lần.
-Tạo transaction trùng.
-11.4. Phục hồi job
-
-Khi backend hoặc worker khởi động lại:
-
-Tìm các reservation:
-
-sql
-SELECT id
-FROM reservations
-WHERE status = 'CONFIRMED'
-  AND start_time <= NOW();
-
-
-Với từng reservation:
-
-Nếu đã đến giờ: enqueue xử lý ngay.
-Nếu chưa đến giờ: enqueue theo thời điểm bắt đầu.
-
-Đồng thời kiểm tra charging session ACTIVE để đối soát.
-
-Có thể chạy recovery job định kỳ.
-
-12. QUY TẮC TRẠNG THÁI CHARGER
-Sự kiện	Trạng thái
-Trụ không có hoạt động hoặc reservation sắp tới	FREE
-Có reservation đang đến hạn	RESERVED
-Bắt đầu sạc	CHARGING
-Kết thúc sạc, chưa có reservation tiếp theo	FREE
-Kết thúc sạc, có reservation tiếp theo	RESERVED
-Bắt đầu bảo trì	MAINTENANCE
-Kết thúc bảo trì	Tính lại FREE / RESERVED
-
-Lưu ý:
-
-Không chuyển trụ sang RESERVED ngay khi có một reservation trong tương lai xa.
-
-Ví dụ:
-
-Hiện tại: 08:00.
-Reservation: 10:00–11:00.
-Trụ vẫn có thể FREE hoặc CHARGING trước 10:00.
-Khi đến 10:00 mới chuyển sang RESERVED nếu chưa có khách bắt đầu sạc.
-
-Trạng thái RESERVED mang ý nghĩa trụ đang được giữ tại thời điểm hiện tại, không phải có bất kỳ reservation tương lai nào.
-
-13. QUY TẮC TỰ ĐỘNG NGẮT SẠC
-
-Đây là nghiệp vụ quan trọng nhất.
-
-Mọi charging session ACTIVE phải kết thúc khi đến thời điểm bắt đầu reservation tiếp theo trên cùng charger.
-
-Ví dụ:
-
-text
-08:00 - Khách A bắt đầu sạc vãng lai.
-
-09:00 - Reservation của khách B bắt đầu.
-
-09:00 - Backend tự động kết thúc phiên sạc A.
-
-09:00 - Charger chuyển thành RESERVED.
-
-09:00 - Khách B được phép bắt đầu sạc.
-
-
-Áp dụng với mọi loại phiên sạc.
-
-Không phân biệt khách vãng lai hay khách có reservation.
-
-Không ngắt trước thời điểm reservation.
-
-Không cần kết nối phần cứng.
-
-Việc ngắt chỉ là cập nhật database và xử lý thanh toán.
-
-Nếu reservation tiếp theo bắt đầu đúng thời điểm kết thúc reservation hiện tại, phải xử lý tuần tự và không tạo trạng thái trung gian sai lệch.
-
-14. CẤU TRÚC PROJECT
-text
-app/
-├── main.py
-│
-├── core/
-│   ├── config.py
-│   ├── security.py
-│   ├── database.py
-│   ├── redis.py
-│   ├── dependencies.py
-│   └── exceptions.py
-│
-├── models/
-│   ├── user.py
-│   ├── station.py
-│   ├── charger.py
-│   ├── reservation.py
-│   ├── charging_session.py
-│   └── transaction.py
-│
-├── schemas/
-│   ├── auth.py
-│   ├── user.py
-│   ├── station.py
-│   ├── charger.py
-│   ├── reservation.py
-│   ├── charging_session.py
-│   └── transaction.py
-│
-├── api/
-│   ├── router.py
-│   └── endpoints/
-│       ├── auth.py
-│       ├── users.py
-│       ├── wallet.py
-│       ├── stations.py
-│       ├── chargers.py
-│       ├── reservations.py
-│       ├── charging_sessions.py
-│       └── admin.py
-│
-├── services/
-│   ├── auth_service.py
-│   ├── wallet_service.py
-│   ├── station_service.py
-│   ├── charger_service.py
-│   ├── reservation_service.py
-│   └── charging_service.py
-│
-├── workers/
-│   ├── worker.py
-│   ├── reservation_jobs.py
-│   ├── charging_jobs.py
-│   └── recovery_jobs.py
-│
-└── utils/
-    ├── datetime.py
-    └── pricing.py
-
-alembic/
-├── versions/
-└── env.py
-
-tests/
-├── test_auth.py
-├── test_wallet.py
-├── test_reservations.py
-├── test_charging.py
-└── test_background_jobs.py
-
-.env
-requirements.txt
-
-15. CẤU HÌNH ENVIRONMENT
-env
-APP_NAME=EV Charging Simulation
-APP_ENV=development
-DEBUG=true
-
-DATABASE_URL=postgresql+asyncpg://postgres:password@localhost:5432/ev_charging
-
-REDIS_URL=redis://localhost:6379/0
-
-JWT_SECRET_KEY=change-this-secret
-JWT_ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=60
-
-DEFAULT_TIMEZONE=Asia/Ho_Chi_Minh
-
-
-Không commit .env lên Git.
-
-16. TEST CASE BẮT BUỘC
-Authentication
-Đăng ký.
-Đăng nhập.
-Hash Argon2.
-Xác thực JWT.
-Phân quyền ADMIN/CUSTOMER.
-Wallet
-Nạp tiền.
-Trừ tiền.
-Hoàn tiền.
-Thu thêm tiền.
-Không trừ tiền hai lần.
-Không hoàn tiền hai lần.
-Không âm balance.
-Reservation
-Đặt trước thành công.
-Không đủ tiền.
-Đặt trùng.
-Hủy đặt.
-Hoàn cọc.
-Không đặt trụ bảo trì.
-Charging
-Khách vãng lai bắt đầu sạc.
-Khách có reservation bắt đầu sạc.
-Kết thúc thủ công.
-Tính tiền.
-Hoàn tiền khi sạc sớm.
-Thu thêm khi sạc quá giờ.
-Background Jobs
-Job chạy đúng thời gian.
-Job tự động ngắt khách vãng lai.
-Job tự động ngắt khách có reservation.
-Không xử lý job hai lần.
-Worker khởi động lại.
-Recovery job hoạt động.
-Redis mất kết nối và phục hồi.
-Concurrency
-Hai người đặt cùng trụ cùng thời điểm.
-Hai người bắt đầu sạc cùng trụ.
-Hai request kết thúc cùng một session.
-Hủy reservation đồng thời với job bắt đầu.
-Bắt đầu sạc đồng thời với reservation đến hạn.
-17. THỨ TỰ TRIỂN KHAI
-Khởi tạo FastAPI project.
-Cấu hình SQLAlchemy Async.
-Cấu hình PostgreSQL.
-Cấu hình Alembic.
-Tạo 6 bảng database.
-Tạo các relationship và index.
-Authentication với pwdlib[argon2].
-User management.
-Station management.
-Charger management.
-Wallet và transactions.
-Reservation management.
-Charging session management.
-Billing và refund.
-Redis connection.
-ARQ worker.
-Reservation scheduling.
-Automatic charging interruption.
-Recovery jobs.
-Admin APIs.
-Integration tests.
-18. CHỈ THỊ CHO CODING AGENT
-
-Trước khi triển khai:
-
-Kiểm tra repository hiện tại.
-Kiểm tra framework và các dependency đã có.
-Không phá vỡ cấu trúc frontend.
-Không tự ý thay đổi API contract đang được frontend sử dụng nếu chưa kiểm tra.
-Nếu repository đã có database, tạo migration thay vì xóa database.
-Không tạo bảng maintenance_records.
-Không tạo bảng notifications.
-Không tạo bảng wallet_transactions.
-Không triển khai OCPP.
-Không tích hợp phần cứng.
-Không tích hợp thanh toán thật.
-
-Ưu tiên:
-
-Database đơn giản.
-Business logic chính xác.
-Giao dịch tài chính an toàn.
-Chống race condition.
-Background jobs có khả năng phục hồi.
-API rõ ràng và nhất quán.
-
-KẾT QUẢ MONG MUỐN
-
-Một backend mô phỏng hoàn chỉnh sử dụng FastAPI, SQLAlchemy Async, PostgreSQL và Redis/ARQ, với 6 bảng dữ liệu chính, hỗ trợ quản lý trạm, đặt trước, sạc vãng lai, thanh toán giả lập và tự động ngắt phiên sạc khi reservation tiếp theo bắt đầu.
+# AGENTS.md — Hệ thống Quản lý Trạm Sạc Xe Điện (Giả lập)
+
+Tài liệu này định nghĩa kiến trúc, cấu trúc database, quy tắc nghiệp vụ, đặc tả chi tiết từng use case và hướng dẫn triển khai cho AI coding agents và lập trình viên.
+
+---
+
+## 1. Tổng quan & Công nghệ sử dụng
+
+Hệ thống mô phỏng ứng dụng quản lý trạm sạc xe điện dạng giả lập, không có thông số phần cứng vật lý. Toàn bộ tiền tệ sử dụng đơn vị **VND** và tính chi phí trực tiếp theo thời gian sử dụng × đơn giá theo giờ (`price_per_hour`).
+
+### Tech Stack
+- **Database:** PostgreSQL (`TIMESTAMPTZ`, `BIGSERIAL`)
+- **Backend (`/backend`):** Python, FastAPI, `SQLAlchemy[asyncio]`, `asyncpg`, `pwdlib[argon2]`, Pydantic v2
+- **Frontend (`/frontend`):** React (TypeScript `.tsx`), Tailwind CSS, Leaflet.js (`react-leaflet` hoặc `leaflet`)
+- **Triển khai:** Docker Compose (`docker-compose.yml` ở thư mục gốc chạy đồng thời `db`, `backend`, `frontend`)
+
+### Cấu trúc thư mục chuẩn
+```text
+/
+├── AGENTS.md
+├── docker-compose.yml
+├── backend/
+│   ├── Dockerfile
+│   ├── pyproject.toml / requirements.txt
+│   └── app/
+│       ├── main.py
+│       ├── config.py
+│       ├── database.py
+│       ├── seed.py
+│       ├── models/
+│       ├── schemas/
+│       ├── routers/
+│       └── services/
+└── frontend/
+    ├── Dockerfile
+    ├── package.json
+    └── src/
+        ├── components/
+        ├── pages/
+        ├── services/
+        └── types/
+```
+
+---
+
+## 2. Cấu trúc Database (PostgreSQL — 6 bảng tối giản)
+
+Mọi mốc thời gian trong database sử dụng `TIMESTAMPTZ` (UTC). Mọi giá trị tiền tệ (`balance`, `price_per_hour`, `deposit_amount`, `refund_amount`, `total_amount`, `amount`) đều tính theo **VND** (`NUMERIC(12, 2)` / `NUMERIC(10, 2)`). Không sử dụng `kwh`.
+
+```sql
+CREATE TABLE users (
+    id BIGSERIAL PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    balance NUMERIC(12, 2) NOT NULL DEFAULT 0.00 -- VND
+);
+
+CREATE TABLE stations (
+    id BIGSERIAL PRIMARY KEY,
+    address VARCHAR(255) NOT NULL,
+    lat NUMERIC(9, 6) NOT NULL,
+    lon NUMERIC(9, 6) NOT NULL,
+    price_per_hour NUMERIC(10, 2) NOT NULL -- VND / giờ
+);
+
+CREATE TABLE chargers (
+    id BIGSERIAL PRIMARY KEY,
+    station_id BIGINT NOT NULL REFERENCES stations(id) ON DELETE CASCADE,
+    code VARCHAR(50) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'available', -- 'available' | 'charging' | 'offline'
+    CONSTRAINT uq_charger_station_code UNIQUE (station_id, code)
+);
+
+CREATE TABLE reservations (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    charger_id BIGINT NOT NULL REFERENCES chargers(id),
+    start_time TIMESTAMPTZ NOT NULL,
+    end_time TIMESTAMPTZ NOT NULL,
+    deposit_amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00, -- VND
+    refund_amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00,  -- VND
+    status VARCHAR(20) NOT NULL DEFAULT 'booked' -- 'booked' | 'closed'
+);
+
+CREATE TABLE sessions (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NULL REFERENCES users(id), -- NULL = khách vãng lai
+    charger_id BIGINT NOT NULL REFERENCES chargers(id),
+    start_time TIMESTAMPTZ NOT NULL,
+    end_time TIMESTAMPTZ NULL,
+    total_amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00, -- VND
+    status VARCHAR(20) NOT NULL DEFAULT 'charging' -- 'charging' | 'completed'
+);
+
+CREATE TABLE payment (
+    id BIGSERIAL PRIMARY KEY,
+    session_id BIGINT NOT NULL UNIQUE REFERENCES sessions(id),
+    user_id BIGINT NULL REFERENCES users(id), -- NULL = khách vãng lai
+    amount NUMERIC(12, 2) NOT NULL, -- VND
+    paid_at TIMESTAMPTZ NULL
+);
+
+CREATE INDEX idx_stations_coords ON stations(lat, lon);
+CREATE INDEX idx_res_charger_status_time ON reservations(charger_id, status, start_time);
+CREATE INDEX idx_sessions_charger_status ON sessions(charger_id, status);
+```
+
+### Seed dữ liệu khởi tạo (`backend/app/seed.py`)
+Chạy tự động và idempotent khi khởi động:
+- Tạo sẵn tài khoản `admin` (`is_admin = TRUE`, số dư mẫu VND) và tài khoản `user` thường (`is_admin = FALSE`, số dư mẫu VND).
+- Tạo sẵn các trạm sạc (`stations`) với `address`, `lat`, `lon`, `price_per_hour` (VND/giờ) và các trụ sạc (`chargers` với `code`, `status = 'available'`) để hiển thị ngay trên bản đồ Leaflet.
+
+---
+
+## 3. Công thức tính toán chung
+
+- **Thời lượng tính theo giờ:** `hours = (end_dt - start_dt).total_seconds() / 3600` (với `end_dt >= start_dt`).
+- **Chi phí theo giờ:** `amount = ROUND(hours * station.price_per_hour, 2)` (đơn vị: VND).
+- **Đồng hồ thời gian thực:** Phiên sạc chạy theo thời gian thực (`NOW()`). Background task / tick kiểm tra định kỳ (mỗi 5–10 giây) để tự động thực thi các mốc thời gian.
+
+---
+
+## 4. Đặc tả chi tiết các Use Case (UC) & Trường hợp biên (EB)
+
+### UC-01: Đăng ký, Đăng nhập & Nạp tiền ví giả lập (User App)
+1. **Đăng ký / Đăng nhập:** Người dùng tạo tài khoản hoặc đăng nhập bằng `username` + `password` (hash bằng `pwdlib[argon2]`), nhận token xác thực để sử dụng các tính năng của User hoặc Admin.
+2. **Nạp tiền ví giả lập:** User bấm nạp tiền (nhập số tiền VND > 0 trên giao diện) → cộng trực tiếp số tiền đó vào `users.balance`.
+
+### UC-02: Xem bản đồ trạm sạc & Tìm kiếm theo địa chỉ (Màn hình mặc định)
+1. Khi mở ứng dụng, giao diện mặc định hiển thị **bản đồ Leaflet.js** với các marker trạm sạc (`lat`, `lon`).
+2. Người dùng nhập từ khóa vào **thanh tìm kiếm `address`** để lọc/tìm trạm sạc và focus bản đồ tới trạm đó.
+3. Chọn trạm sạc để xem `address`, `price_per_hour` (VND/giờ), danh sách trụ (`code`, `status`, lịch đặt hiện tại/sắp tới) và các nút thao tác tương ứng.
+
+### UC-03: Đặt trước khung giờ & Đặt cọc (Chỉ dành cho User App)
+1. **Điều kiện tạo lịch:**
+   - Trụ sạc không ở trạng thái `'offline'`.
+   - `start_time < end_time` và thời điểm hợp lệ theo quy tắc hệ thống.
+   - Không trùng với bất kỳ `reservations` nào cùng `charger_id` có `status = 'booked'` thỏa `existing.start_time < new_end AND existing.end_time > new_start`.
+2. **Tính & trừ tiền cọc:**
+   - `deposit_amount = ROUND(((end_time - start_time) / 3600) * station.price_per_hour, 2)` (VND).
+   - Kiểm tra `users.balance >= deposit_amount`. Nếu không đủ số dư thì từ chối đặt.
+   - Trừ ngay `deposit_amount` khỏi `users.balance` và tạo bản ghi `reservations` với `status = 'booked'`, `refund_amount = 0.00`.
+
+### UC-04: Hủy lịch đặt trước & Hoàn cọc theo thời gian hủy
+Khi User hủy một `reservations` đang có `status = 'booked'` trước `start_time`:
+1. **Hủy trước `start_time` >= 1 giờ:**
+   - Hoàn **100%** tiền cọc: `refund_amount = deposit_amount`.
+   - Cộng `refund_amount` vào `users.balance`, chuyển `reservations.status = 'closed'`.
+2. **Hủy trước `start_time` < 1 giờ:**
+   - Hoàn **50%** tiền cọc: `refund_amount = ROUND(deposit_amount * 0.5, 2)`.
+   - Cộng `refund_amount` vào `users.balance`, chuyển `reservations.status = 'closed'`.
+3. **Trả trụ nếu đang rảnh:** Nếu trụ không có phiên `'charging'` và không còn lịch `'booked'` nào đang giữ chỗ, đảm bảo `chargers.status` sẵn sàng (`'available'`).
+
+### UC-05: Bắt đầu phiên sạc (User App & Khách vãng lai)
+1. **Trụ đang `'offline'`:** Từ chối bắt đầu sạc với mọi đối tượng.
+2. **Đang trong khung giờ giữ chỗ của một `reservation` (`booked` và `NOW() >= res.start_time`):**
+   - Trụ tự động giữ cho chủ `reservation`: chỉ cho phép `user_id == res.user_id` bắt đầu sạc.
+   - Chặn mọi User khác và mọi Khách vãng lai (`user_id IS NULL`) bắt đầu sạc trên trụ này.
+   - Khi chủ `reservation` bắt đầu sạc: tạo `sessions` (`user_id = res.user_id`, `charger_id`, `start_time = NOW()`, `status = 'charging'`), đổi `chargers.status = 'charging'`.
+3. **Trụ đang `'available'` và không bị giữ chỗ bởi `reservation` hiện tại:**
+   - **Nếu là Khách vãng lai (`user_id IS NULL`):**
+     - Tìm `reservation` (`status = 'booked'`, `start_time > NOW()`) gần nhất của trụ đó (`next_res`).
+     - Nếu tồn tại `next_res` và `(next_res.start_time - NOW()) < 15 phút`: **từ chối** cho khách vãng lai bắt đầu sạc.
+     - Nếu không có `next_res` HOẶC `(next_res.start_time - NOW()) >= 15 phút`: tạo `sessions` (`user_id = NULL`, `charger_id`, `start_time = NOW()`, `status = 'charging'`), đổi `chargers.status = 'charging'`.
+   - **Nếu là User app (`user_id IS NOT NULL`):**
+     - Bắt đầu sạc bình thường: tạo `sessions` (`user_id`, `charger_id`, `start_time = NOW()`, `status = 'charging'`), đổi `chargers.status = 'charging'`.
+
+### UC-06: Kết thúc phiên sạc chủ động & Thanh toán / Hoàn tiền
+Khi người đang sạc bấm kết thúc phiên (hoặc hệ thống chốt phiên):
+1. Đặt `end_time = NOW()`, tính `total_amount = ROUND(((end_time - start_time) / 3600) * station.price_per_hour, 2)`, đổi `sessions.status = 'completed'`.
+2. **Nếu là Khách vãng lai (`user_id IS NULL`):**
+   - Khách vãng lai thanh toán sau khi sạc xong theo `total_amount` (VND): ghi bản ghi `payment` (`session_id`, `user_id = NULL`, `amount = total_amount`, `paid_at = NOW()`).
+   - Chuyển `chargers.status = 'available'`.
+3. **Nếu là User app (`user_id IS NOT NULL`):**
+   - **Trường hợp sạc trong khung giờ của một `reservation` (`booked`) và kết thúc sớm (`NOW() < res.end_time`):**
+     - Tiền cọc `deposit_amount` đã trả trước đó dùng để thanh toán phần sạc thực tế (`actual_paid = MIN(total_amount, deposit_amount)`).
+     - Phần tiền cọc dư được hoàn lại: `refund_amount = MAX(0, deposit_amount - actual_paid)`, cộng `refund_amount` vào `users.balance`.
+     - Chuyển `reservations.status = 'closed'`.
+     - Ghi `payment` (`amount = actual_paid`, `paid_at = NOW()`).
+     - Đưa `chargers.status = 'available'` **ngay lập tức** để người khác (kể cả khách vãng lai) có thể vào sạc nếu đủ điều kiện.
+   - **Trường hợp sạc bình thường không có `reservation` (hoặc sạc quá giờ `res.end_time`):**
+     - Nếu có `reservation` gắn với khung giờ trước đó: phần trong cọc đã được tính; phần vượt quá cọc là `extra_amount = MAX(0, total_amount - deposit_amount)`, trừ `extra_amount` từ `users.balance` (nếu số dư âm/thiếu theo mô hình giả lập, xử lý rõ ở tầng service) và cập nhật `reservations.status = 'closed'`.
+     - Nếu sạc không qua `reservation`: trừ `total_amount` từ `users.balance` và ghi `payment` (`amount = total_amount`, `paid_at = NOW()`).
+     - Chuyển `chargers.status = 'available'`.
+
+### UC-07: Ngắt phiên tự động khi chạm mốc `start_time` của lượt đặt trước kế tiếp
+- Ví dụ: Khách vãng lai (hoặc người đang sạc) bắt đầu sạc lúc `03:45` (khi còn `>= 15 phút` tới `04:00`), và `04:00–05:00` đã có `reservation` (`status = 'booked'`).
+- Khi thời gian thực chạm mốc `NOW() >= next_res.start_time` (`04:00`):
+  1. Hệ thống **ngắt lập tức** phiên `sessions` đang `'charging'` tại `end_time = next_res.start_time`.
+  2. Tính `total_amount` theo thời gian thực tế tới `next_res.start_time`, đổi `sessions.status = 'completed'`.
+  3. Ghi bản ghi `payment` (nếu là khách vãng lai thì ghi nhận khoản thanh toán sau sạc của phiên tới mốc ngắt; nếu là user thì trừ/đối soát theo quy tắc user).
+  4. Trụ chuyển sang trạng thái sẵn sàng phục vụ chủ `next_res` (`chargers.status = 'available'` cho tới khi chủ `next_res` bắt đầu sạc thì chuyển `'charging'`, đồng thời chặn người khác).
+
+### UC-08: Sạc quá giờ đặt trước (`NOW() > res.end_time`)
+- Nếu user đang sạc trong `reservation` và đã quá `res.end_time`:
+  - **Kể cả khi có `reservation` khác đặt ngay sau (ví dụ cách `res.end_time` 15 phút hoặc bất kỳ lúc nào):** phiên **vẫn tiếp tục sạc**, không tự ngắt ở `res.end_time` hay 15 phút trước lượt sau.
+  - Phiên chỉ bị ngắt khi **chạm đúng mốc `next_res.start_time`** của người đặt sau (theo UC-07) hoặc khi user chủ động kết thúc phiên.
+  - Phần chi phí phát sinh vượt quá `deposit_amount` (`extra_amount = MAX(0, total_amount - deposit_amount)`) được tính thêm và trừ vào `users.balance` khi phiên kết thúc (`refund_amount = 0.00`).
+
+### UC-09: Admin quản lý trạm, trụ & chuyển trụ sang `offline`
+Khi Admin chuyển `chargers.status = 'offline'`, xử lý toàn bộ trong **1 database transaction**:
+1. **Nếu trụ đang có phiên sạc (`sessions.status = 'charging'`):**
+   - Ngắt phiên ngay (`end_time = NOW()`, `status = 'completed'`).
+   - **Nếu là User app (`user_id IS NOT NULL`):** Hoàn lại **100%** tiền cho user (hoàn tiền cọc nếu đang dùng `reservation` và/hoặc hoàn lại toàn bộ tiền phiên bị ngắt vào `users.balance`, không thu phí phiên đó; `total_amount = 0.00` hoặc hoàn trả tương ứng để user không chịu thiệt).
+   - **Nếu là Khách vãng lai (`user_id IS NULL`):** **Không tính tiền** (`total_amount = 0.00`), ghi `payment` với `amount = 0.00`, `paid_at = NOW()`.
+2. **Nếu trụ có các lượt đặt trước (`reservations.status = 'booked'`) bị ảnh hưởng:**
+   - Hoàn **100%** `deposit_amount` cho từng lượt đặt (`refund_amount = deposit_amount`, cộng lại vào `users.balance`) và chuyển `reservations.status = 'closed'`.
+3. Chuyển `chargers.status = 'offline'`; khi ở trạng thái này, không ai có thể đặt chỗ hoặc bắt đầu sạc cho tới khi Admin chuyển lại `'available'`.
+
+---
+
+## 5. Các trường hợp biên (Edge Cases) cần kiểm thử kỹ
+
+- **EB-01 (Khách vãng lai sát giờ đặt trước `< 15 phút`):** Còn 10 phút tới `next_res.start_time` → từ chối cho khách vãng lai mở phiên.
+- **EB-02 (Khách vãng lai vào sớm `>= 15 phút` rồi chạm giờ đặt sau):** Vào lúc `03:45` (còn 15 phút tới `04:00`), đúng `04:00` bị ngắt phiên ngay lập tức và nhường chỗ cho chủ lịch `04:00–05:00`.
+- **EB-03 (Chủ đặt trước không đến & không hủy):** Quá `res.end_time` mà không có phiên sạc của chủ đặt → mất **100%** cọc (`refund_amount = 0.00`), chuyển `reservations.status = 'closed'`, trả trụ về `'available'` (nếu không có người khác đang sạc).
+- **EB-04 (Chủ đặt trước tới muộn trong khung giờ):** Đặt `03:00–04:00`, `03:20` mới tới → vẫn được sạc trong phần thời gian còn lại tới `04:00`.
+- **EB-05 (Sạc xong sớm trong khung giờ đặt):** Đặt `03:00–04:00`, sạc xong lúc `03:30` → hoàn phần tiền cọc dư của 30 phút chưa dùng, đóng `reservation`, mở trụ `'available'` ngay cho người tiếp theo.
+- **EB-06 (Sạc quá giờ đặt trước khi có lượt đặt sau):** Đặt `03:00–04:00`, có người đặt tiếp từ `04:15–05:00` → từ `04:00` vẫn tiếp tục sạc bình thường, tính thêm tiền vượt cọc, đến đúng `04:15` mới ngắt phiên.
+- **EB-07 (Tranh chấp đồng thời / Race Condition):** Hai request cùng bấm bắt đầu sạc hoặc cùng đặt một khung giờ → dùng `SELECT ... FOR UPDATE` trên `chargers` trong transaction để chỉ một thao tác thành công.
+- **EB-08 (Admin bật `offline` khi có cả phiên đang chạy lẫn lịch đặt `booked` sắp tới):** Vừa ngắt phiên (hoàn 100% cho user / không tính tiền khách vãng lai), vừa hoàn 100% cọc cho các `reservations` (`booked`) và đóng chúng trong cùng một transaction.
+
+---
+
+## 6. Yêu cầu giao diện Frontend (`/frontend`)
+
+1. **Màn hình mặc định:** Bản đồ Leaflet.js hiển thị các trạm sạc (`lat`, `lon`) và thanh tìm kiếm lọc theo `address` để focus/chọn trạm nhanh.
+2. **Chi tiết trạm & Thao tác sạc/đặt chỗ:** Hiển thị `address`, `price_per_hour` (VND), danh sách trụ (`code`, `status`, trạng thái giữ lịch đặt), hỗ trợ nạp tiền ví giả lập cho User, đặt trước khung giờ, bắt đầu/kết thúc phiên cho cả User và Khách vãng lai.
+3. **Giao diện riêng cho Admin:** Khi đăng nhập bằng tài khoản `is_admin = true`, hiển thị giao diện quản trị riêng để thêm/sửa/xóa trạm & trụ, chuyển trụ sang `offline`/`available` (kèm thông báo hoàn tiền/ngắt phiên tự động), và theo dõi phiên sạc, đặt chỗ, thanh toán.
