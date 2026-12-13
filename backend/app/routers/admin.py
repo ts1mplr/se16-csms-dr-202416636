@@ -1,18 +1,17 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..deps import get_current_admin
-from ..models import (
-    Charger,
-    ChargingSession,
-    Payment,
-    Reservation,
-    Station,
-    User,
+from ..models import Charger
+from ..repositories import (
+    ChargerRepository,
+    PaymentRepository,
+    ReservationRepository,
+    SessionRepository,
+    StationRepository,
 )
 from ..schemas import (
     AdminChargerIn,
@@ -39,18 +38,8 @@ router = APIRouter(
 DbSession = Annotated[AsyncSession, Depends(get_db)]
 
 
-async def _chargers_of_station(db: AsyncSession, station_id: int) -> list[Charger]:
-    return list(
-        (
-            await db.scalars(
-                select(Charger).where(Charger.station_id == station_id).order_by(Charger.code)
-            )
-        ).all()
-    )
-
-
 async def _charger_out(db: AsyncSession, charger: Charger) -> ChargerOut:
-    station = await db.get(Station, charger.station_id)
+    station = await StationRepository(db).get_by_id(charger.station_id)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm của trụ sạc.")
     detail = await build_station_detail(db, station)
@@ -63,58 +52,29 @@ async def _charger_out(db: AsyncSession, charger: Charger) -> ChargerOut:
 async def _has_history(db: AsyncSession, charger_ids: list[int]) -> bool:
     if not charger_ids:
         return False
-    sessions = await db.scalar(
-        select(func.count())
-        .select_from(ChargingSession)
-        .where(ChargingSession.charger_id.in_(charger_ids))
-    )
-    reservations = await db.scalar(
-        select(func.count())
-        .select_from(Reservation)
-        .where(Reservation.charger_id.in_(charger_ids))
-    )
+    sessions = await SessionRepository(db).count_for_chargers(charger_ids)
+    reservations = await ReservationRepository(db).count_for_chargers(charger_ids)
     return bool(sessions or reservations)
 
 
 # --------------------------------- Overview --------------------------------
 @router.get("/overview", response_model=OverviewOut)
 async def overview(db: DbSession) -> OverviewOut:
-    total_stations = await db.scalar(select(func.count()).select_from(Station)) or 0
-    total_chargers = await db.scalar(select(func.count()).select_from(Charger)) or 0
+    station_repo = StationRepository(db)
+    charger_repo = ChargerRepository(db)
+    session_repo = SessionRepository(db)
+    reservation_repo = ReservationRepository(db)
+    payment_repo = PaymentRepository(db)
 
-    status_rows = (
-        await db.execute(select(Charger.status, func.count()).group_by(Charger.status))
-    ).all()
-    status_counts = {row[0]: row[1] for row in status_rows}
+    total_stations = await station_repo.count_all()
+    total_chargers = await charger_repo.count_all()
+    status_counts = await charger_repo.count_by_status()
 
-    active_sessions = (
-        await db.scalar(
-            select(func.count())
-            .select_from(ChargingSession)
-            .where(ChargingSession.status == "charging")
-        )
-        or 0
-    )
-    completed_sessions = (
-        await db.scalar(
-            select(func.count())
-            .select_from(ChargingSession)
-            .where(ChargingSession.status == "completed")
-        )
-        or 0
-    )
-    booked_reservations = (
-        await db.scalar(
-            select(func.count())
-            .select_from(Reservation)
-            .where(Reservation.status == "booked")
-        )
-        or 0
-    )
-    revenue = await db.scalar(select(func.coalesce(func.sum(Payment.amount), 0)))
-    refunded = await db.scalar(
-        select(func.coalesce(func.sum(Reservation.refund_amount), 0))
-    )
+    active_sessions = await session_repo.count_by_status("charging")
+    completed_sessions = await session_repo.count_by_status("completed")
+    booked_reservations = await reservation_repo.count_booked()
+    revenue = await payment_repo.sum_revenue()
+    refunded = await reservation_repo.sum_refunded()
 
     return OverviewOut(
         total_stations=total_stations,
@@ -125,21 +85,26 @@ async def overview(db: DbSession) -> OverviewOut:
         active_sessions=active_sessions,
         booked_reservations=booked_reservations,
         completed_sessions=completed_sessions,
-        total_revenue=float(revenue or 0),
-        total_refunded=float(refunded or 0),
+        total_revenue=float(revenue),
+        total_refunded=float(refunded),
     )
 
 
 # --------------------------------- Stations --------------------------------
 @router.get("/stations", response_model=list[StationOut])
 async def list_stations(db: DbSession) -> list[StationOut]:
-    stations = list((await db.scalars(select(Station).order_by(Station.address))).all())
-    return [station_to_out(station, await _chargers_of_station(db, station.id)) for station in stations]
+    stations = await StationRepository(db).list_all_ordered()
+    charger_repo = ChargerRepository(db)
+    chargers = await charger_repo.list_by_station_ids([s.id for s in stations])
+    by_station: dict[int, list[Charger]] = {}
+    for charger in chargers:
+        by_station.setdefault(charger.station_id, []).append(charger)
+    return [station_to_out(station, by_station.get(station.id, [])) for station in stations]
 
 
 @router.get("/stations/{station_id}", response_model=StationDetailOut)
 async def station_detail(station_id: int, db: DbSession) -> StationDetailOut:
-    station = await db.get(Station, station_id)
+    station = await StationRepository(db).get_by_id(station_id)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
     return await build_station_detail(db, station)
@@ -147,15 +112,15 @@ async def station_detail(station_id: int, db: DbSession) -> StationDetailOut:
 
 @router.post("/stations", response_model=StationOut, status_code=201)
 async def create_station(payload: AdminStationIn, db: DbSession) -> StationOut:
-    station = Station(
+    station_repo = StationRepository(db)
+    station = station_repo.create(
         address=payload.address,
         lat=payload.lat,
         lon=payload.lon,
         price_per_hour=money(payload.price_per_hour),
     )
-    db.add(station)
-    await db.commit()
-    await db.refresh(station)
+    await station_repo.commit()
+    await station_repo.refresh(station)
     return station_to_out(station, [])
 
 
@@ -163,27 +128,28 @@ async def create_station(payload: AdminStationIn, db: DbSession) -> StationOut:
 async def update_station(
     station_id: int, payload: AdminStationIn, db: DbSession
 ) -> StationOut:
-    station = await db.get(Station, station_id, with_for_update=True)
+    station_repo = StationRepository(db)
+    station = await station_repo.get_by_id(station_id, for_update=True)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
     station.address = payload.address
     station.lat = payload.lat
     station.lon = payload.lon
     station.price_per_hour = money(payload.price_per_hour)
-    await db.commit()
-    await db.refresh(station)
-    return station_to_out(station, await _chargers_of_station(db, station.id))
+    await station_repo.commit()
+    await station_repo.refresh(station)
+    chargers = await ChargerRepository(db).list_by_station(station.id)
+    return station_to_out(station, chargers)
 
 
 @router.delete("/stations/{station_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_station(station_id: int, db: DbSession) -> None:
-    station = await db.get(Station, station_id)
+    station_repo = StationRepository(db)
+    station = await station_repo.get_by_id(station_id)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
 
-    charger_ids = list(
-        (await db.scalars(select(Charger.id).where(Charger.station_id == station_id))).all()
-    )
+    charger_ids = await ChargerRepository(db).list_ids_by_station(station_id)
     if await _has_history(db, charger_ids):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -191,8 +157,8 @@ async def delete_station(station_id: int, db: DbSession) -> None:
             "Hãy chuyển các trụ sang offline nếu muốn ngừng phục vụ.",
         )
 
-    await db.delete(station)
-    await db.commit()
+    await station_repo.delete(station)
+    await station_repo.commit()
 
 
 # --------------------------------- Chargers --------------------------------
@@ -200,22 +166,19 @@ async def delete_station(station_id: int, db: DbSession) -> None:
 async def create_charger(
     station_id: int, payload: AdminChargerIn, db: DbSession
 ) -> ChargerOut:
-    station = await db.get(Station, station_id, with_for_update=True)
+    station = await StationRepository(db).get_by_id(station_id, for_update=True)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
 
-    duplicated = await db.scalar(
-        select(Charger.id).where(
-            Charger.station_id == station_id, Charger.code == payload.code
-        )
-    )
-    if duplicated is not None:
+    charger_repo = ChargerRepository(db)
+    if await charger_repo.exists_code_in_station(station_id, payload.code):
         raise HTTPException(status.HTTP_409_CONFLICT, "Mã trụ đã tồn tại trong trạm này.")
 
-    charger = Charger(station_id=station_id, code=payload.code, status="available")
-    db.add(charger)
-    await db.commit()
-    await db.refresh(charger)
+    charger = charger_repo.create(
+        station_id=station_id, code=payload.code, status="available"
+    )
+    await charger_repo.commit()
+    await charger_repo.refresh(charger)
     return await _charger_out(db, charger)
 
 
@@ -223,29 +186,26 @@ async def create_charger(
 async def update_charger(
     charger_id: int, payload: AdminChargerIn, db: DbSession
 ) -> ChargerOut:
-    charger = await db.get(Charger, charger_id, with_for_update=True)
+    charger_repo = ChargerRepository(db)
+    charger = await charger_repo.get_by_id(charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
 
-    duplicated = await db.scalar(
-        select(Charger.id).where(
-            Charger.station_id == charger.station_id,
-            Charger.code == payload.code,
-            Charger.id != charger.id,
-        )
-    )
-    if duplicated is not None:
+    if await charger_repo.exists_code_in_station(
+        charger.station_id, payload.code, exclude_charger_id=charger.id
+    ):
         raise HTTPException(status.HTTP_409_CONFLICT, "Mã trụ đã tồn tại trong trạm này.")
 
     charger.code = payload.code
-    await db.commit()
-    await db.refresh(charger)
+    await charger_repo.commit()
+    await charger_repo.refresh(charger)
     return await _charger_out(db, charger)
 
 
 @router.delete("/chargers/{charger_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_charger(charger_id: int, db: DbSession) -> None:
-    charger = await db.get(Charger, charger_id)
+    charger_repo = ChargerRepository(db)
+    charger = await charger_repo.get_by_id(charger_id)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
     if await _has_history(db, [charger.id]):
@@ -254,8 +214,8 @@ async def delete_charger(charger_id: int, db: DbSession) -> None:
             "Trụ đã có lịch sử đặt chỗ/phiên sạc nên không thể xoá. "
             "Hãy chuyển trụ sang offline thay vì xoá.",
         )
-    await db.delete(charger)
-    await db.commit()
+    await charger_repo.delete(charger)
+    await charger_repo.commit()
 
 
 @router.post("/chargers/{charger_id}/status", response_model=dict[str, Any])
@@ -278,15 +238,7 @@ async def change_charger_status(
 # --------------------------------- History ---------------------------------
 @router.get("/sessions", response_model=list[SessionOut])
 async def list_sessions(db: DbSession, limit: int = 100) -> list[SessionOut]:
-    rows = (
-        await db.execute(
-            select(ChargingSession, Charger.code, Station.address, Station.price_per_hour)
-            .join(Charger, Charger.id == ChargingSession.charger_id)
-            .join(Station, Station.id == Charger.station_id)
-            .order_by(ChargingSession.start_time.desc())
-            .limit(min(max(limit, 1), 500))
-        )
-    ).all()
+    rows = await SessionRepository(db).list_all_with_details(min(max(limit, 1), 500))
     return [
         SessionOut.model_validate(session).model_copy(
             update={
@@ -301,15 +253,7 @@ async def list_sessions(db: DbSession, limit: int = 100) -> list[SessionOut]:
 
 @router.get("/reservations", response_model=list[ReservationOut])
 async def list_reservations(db: DbSession, limit: int = 100) -> list[ReservationOut]:
-    rows = (
-        await db.execute(
-            select(Reservation, Charger.code, Station.address)
-            .join(Charger, Charger.id == Reservation.charger_id)
-            .join(Station, Station.id == Charger.station_id)
-            .order_by(Reservation.start_time.desc())
-            .limit(min(max(limit, 1), 500))
-        )
-    ).all()
+    rows = await ReservationRepository(db).list_all_with_details(min(max(limit, 1), 500))
     return [
         ReservationOut.model_validate(reservation).model_copy(
             update={"charger_code": code, "station_address": address}
@@ -320,22 +264,7 @@ async def list_reservations(db: DbSession, limit: int = 100) -> list[Reservation
 
 @router.get("/payments", response_model=list[PaymentOut])
 async def list_payments(db: DbSession, limit: int = 100) -> list[PaymentOut]:
-    rows = (
-        await db.execute(
-            select(
-                Payment,
-                Charger.code,
-                Station.address,
-                User.username,
-            )
-            .join(ChargingSession, ChargingSession.id == Payment.session_id)
-            .join(Charger, Charger.id == ChargingSession.charger_id)
-            .join(Station, Station.id == Charger.station_id)
-            .outerjoin(User, User.id == Payment.user_id)
-            .order_by(Payment.paid_at.desc().nulls_last(), Payment.id.desc())
-            .limit(min(max(limit, 1), 500))
-        )
-    ).all()
+    rows = await PaymentRepository(db).list_all_with_details(min(max(limit, 1), 500))
     return [
         PaymentOut.model_validate(payment).model_copy(
             update={
