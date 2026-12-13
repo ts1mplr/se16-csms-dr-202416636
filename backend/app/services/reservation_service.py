@@ -2,11 +2,11 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
-from ..models import Charger, Reservation, User
+from ..models import Reservation, User
+from ..repositories import ChargerRepository, ReservationRepository, UserRepository
 from . import lookups
 from .pricing import compute_amount, ensure_utc, money
 
@@ -23,7 +23,10 @@ async def create_reservation(
     now = datetime.now(timezone.utc)
 
     if end <= start:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Thời gian kết thúc phải sau thời gian bắt đầu.")
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Thời gian kết thúc phải sau thời gian bắt đầu.",
+        )
 
     duration_minutes = (end - start).total_seconds() / 60
     if duration_minutes < settings.min_reservation_minutes:
@@ -37,25 +40,23 @@ async def create_reservation(
             f"Thời lượng đặt trước tối đa {settings.max_reservation_hours} giờ.",
         )
     if start < now + timedelta(hours=1) - timedelta(seconds=5):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Chỉ được đặt trước ít nhất 1 tiếng.")
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Chỉ được đặt trước ít nhất 1 tiếng."
+        )
 
-    charger = await db.get(Charger, charger_id, with_for_update=True)
+    charger_repo = ChargerRepository(db)
+    reservation_repo = ReservationRepository(db)
+    user_repo = UserRepository(db)
+
+    charger = await charger_repo.get_by_id(charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
     if charger.status == "offline":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Trụ sạc đang bảo trì, không thể đặt trước.")
-
-    overlap = await db.scalar(
-        select(Reservation.id)
-        .where(
-            Reservation.charger_id == charger_id,
-            Reservation.status == "booked",
-            Reservation.start_time < end,
-            Reservation.end_time > start,
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Trụ sạc đang bảo trì, không thể đặt trước."
         )
-        .limit(1)
-    )
-    if overlap is not None:
+
+    if await reservation_repo.has_overlap(charger_id, start, end):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Khung giờ này đã có người đặt trước trên trụ sạc.",
@@ -64,7 +65,7 @@ async def create_reservation(
     price = await lookups.get_price_per_hour(db, charger)
     deposit = compute_amount(start, end, price)
 
-    locked_user = await db.get(User, user.id, with_for_update=True)
+    locked_user = await user_repo.get_by_id(user.id, for_update=True)
     if locked_user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Không tìm thấy tài khoản.")
     if Decimal(locked_user.balance) < deposit:
@@ -74,34 +75,39 @@ async def create_reservation(
         )
 
     locked_user.balance = money(Decimal(locked_user.balance) - deposit)
-    reservation = Reservation(
+    reservation = reservation_repo.create(
         user_id=locked_user.id,
         charger_id=charger_id,
         start_time=start,
         end_time=end,
         deposit_amount=deposit,
-        refund_amount=Decimal("0.00"),
-        status="booked",
     )
-    db.add(reservation)
-    await db.commit()
-    await db.refresh(reservation)
+    await reservation_repo.commit()
+    await reservation_repo.refresh(reservation)
     return reservation, Decimal(locked_user.balance)
 
 
 async def cancel_reservation(
     db: AsyncSession, user: User, reservation_id: int
 ) -> tuple[Reservation, Decimal]:
-    preview = await db.get(Reservation, reservation_id)
-    if preview is None or preview.user_id != user.id:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy lịch đặt của bạn.")
+    charger_repo = ChargerRepository(db)
+    reservation_repo = ReservationRepository(db)
+    user_repo = UserRepository(db)
 
-    charger = await db.get(Charger, preview.charger_id, with_for_update=True)
-    reservation = await db.get(Reservation, reservation_id, with_for_update=True)
+    preview = await reservation_repo.get_by_id(reservation_id)
+    if preview is None or preview.user_id != user.id:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Không tìm thấy lịch đặt của bạn."
+        )
+
+    charger = await charger_repo.get_by_id(preview.charger_id, for_update=True)
+    reservation = await reservation_repo.get_by_id(reservation_id, for_update=True)
     if reservation is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy lịch đặt.")
     if reservation.status != "booked":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Lịch đặt này đã đóng, không thể huỷ.")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Lịch đặt này đã đóng, không thể huỷ."
+        )
 
     now = datetime.now(timezone.utc)
     if now >= reservation.start_time:
@@ -114,9 +120,11 @@ async def cancel_reservation(
     remaining_seconds = (reservation.start_time - now).total_seconds()
     refund = deposit if remaining_seconds >= 3600 else money(deposit * Decimal("0.5"))
 
-    locked_user = await db.get(User, reservation.user_id, with_for_update=True)
+    locked_user = await user_repo.get_by_id(reservation.user_id, for_update=True)
     if locked_user is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy tài khoản đặt lịch.")
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND, "Không tìm thấy tài khoản đặt lịch."
+        )
     locked_user.balance = money(Decimal(locked_user.balance) + refund)
 
     reservation.refund_amount = refund
@@ -127,6 +135,6 @@ async def cancel_reservation(
 
         await reconcile_charger(db, charger)
 
-    await db.commit()
-    await db.refresh(reservation)
+    await reservation_repo.commit()
+    await reservation_repo.refresh(reservation)
     return reservation, Decimal(locked_user.balance)

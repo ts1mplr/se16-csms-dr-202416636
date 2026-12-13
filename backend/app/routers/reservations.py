@@ -1,12 +1,12 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import Charger, Reservation, Station, User
+from ..models import Reservation, User
+from ..repositories import ChargerRepository, ReservationRepository
 from ..schemas import ReservationCreateIn, ReservationOut
 from ..services import reservation_service
 
@@ -17,17 +17,11 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 async def _to_out(db: AsyncSession, reservation: Reservation) -> ReservationOut:
-    row = (
-        await db.execute(
-            select(Charger.code, Station.address)
-            .join(Station, Station.id == Charger.station_id)
-            .where(Charger.id == reservation.charger_id)
-        )
-    ).first()
+    info = await ChargerRepository(db).get_charger_and_station_info(reservation.charger_id)
     return ReservationOut.model_validate(reservation).model_copy(
         update={
-            "charger_code": row[0] if row else None,
-            "station_address": row[1] if row else None,
+            "charger_code": info[0] if info else None,
+            "station_address": info[1] if info else None,
         }
     )
 
@@ -48,15 +42,7 @@ async def create_reservation(
 
 @router.get("/me", response_model=list[ReservationOut])
 async def my_reservations(db: DbSession, current_user: CurrentUser) -> list[ReservationOut]:
-    rows = (
-        await db.execute(
-            select(Reservation, Charger.code, Station.address)
-            .join(Charger, Charger.id == Reservation.charger_id)
-            .join(Station, Station.id == Charger.station_id)
-            .where(Reservation.user_id == current_user.id)
-            .order_by(Reservation.start_time.desc())
-        )
-    ).all()
+    rows = await ReservationRepository(db).list_by_user_with_details(current_user.id)
     return [
         ReservationOut.model_validate(reservation).model_copy(
             update={"charger_code": code, "station_address": address}

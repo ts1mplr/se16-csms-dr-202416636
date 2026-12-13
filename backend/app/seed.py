@@ -1,10 +1,9 @@
 from decimal import Decimal
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import settings
-from .models import Charger, Station, User
+from .repositories import ChargerRepository, StationRepository, UserRepository
 from .security import hash_password
 
 SEED_STATIONS = (
@@ -111,37 +110,33 @@ SEED_STATIONS = (
 
 async def seed_all(db: AsyncSession) -> None:
     """Seed idempotent: chạy lại nhiều lần không nhân đôi dữ liệu."""
-    existing_admin = await db.scalar(
-        select(User.id).where(User.username == settings.admin_username)
-    )
-    if existing_admin is None:
-        db.add(
-            User(
-                username=settings.admin_username,
-                password_hash=hash_password(settings.admin_password),
-                is_admin=True,
-                balance=Decimal("5000000.00"),
-            )
+    user_repo = UserRepository(db)
+    station_repo = StationRepository(db)
+    charger_repo = ChargerRepository(db)
+
+    if not await user_repo.exists_by_username(settings.admin_username):
+        user_repo.create(
+            username=settings.admin_username,
+            password_hash=hash_password(settings.admin_password),
+            is_admin=True,
+            balance=Decimal("5000000.00"),
         )
-    await db.flush()
+    await user_repo.flush()
 
     for spec in SEED_STATIONS:
-        station = await db.scalar(select(Station).where(Station.address == spec["address"]))
+        station = await station_repo.get_by_address(spec["address"])
         if station is None:
-            station = Station(
+            station = station_repo.create(
                 address=spec["address"],
                 lat=spec["lat"],
                 lon=spec["lon"],
                 price_per_hour=spec["price_per_hour"],
             )
-            db.add(station)
-            await db.flush()
+            await station_repo.flush()
 
-        existing_codes = set(
-            (await db.scalars(select(Charger.code).where(Charger.station_id == station.id))).all()
-        )
+        existing_codes = await charger_repo.list_codes_by_station(station.id)
         for code in spec["chargers"]:
             if code not in existing_codes:
-                db.add(Charger(station_id=station.id, code=code, status="available"))
+                charger_repo.create(station_id=station.id, code=code, status="available")
 
     await db.commit()
