@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .database import get_db
 from .models import User
+from .repositories import UserRepository
 from .security import JWTError, decode_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -30,7 +31,7 @@ async def get_optional_user(
         user_id = int(subject)
     except (TypeError, ValueError):
         return None
-    return await db.get(User, user_id)
+    return await UserRepository(db).get_by_id(user_id)
 
 
 async def get_current_user(

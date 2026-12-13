@@ -2,11 +2,17 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
-from ..models import Charger, ChargingSession, Payment, Reservation, User
+from ..models import Charger, ChargingSession, Payment, User
+from ..repositories import (
+    ChargerRepository,
+    PaymentRepository,
+    ReservationRepository,
+    SessionRepository,
+    UserRepository,
+)
 from ..security import make_guest_token, verify_guest_token
 from . import lookups
 from .pricing import compute_amount, money
@@ -15,7 +21,11 @@ from .pricing import compute_amount, money
 async def start_session(
     db: AsyncSession, charger_id: int, user: User | None
 ) -> tuple[ChargingSession, str | None, Decimal]:
-    charger = await db.get(Charger, charger_id, with_for_update=True)
+    charger_repo = ChargerRepository(db)
+    reservation_repo = ReservationRepository(db)
+    session_repo = SessionRepository(db)
+
+    charger = await charger_repo.get_by_id(charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
 
@@ -50,38 +60,30 @@ async def start_session(
                     f"Khách vãng lai không thể bắt đầu sạc.",
                 )
     else:
-        own_reservation = await db.scalar(
-            select(Reservation.id)
-            .where(
-                Reservation.user_id == user.id,
-                Reservation.charger_id == charger_id,
-                Reservation.status == "booked",
-                Reservation.end_time > now,
-            )
-            .limit(1)
+        has_own = await reservation_repo.has_active_user_reservation(
+            user.id, charger_id, now
         )
-        if own_reservation is None and Decimal(user.balance) < price:
+        if not has_own and Decimal(user.balance) < price:
             raise HTTPException(
                 status.HTTP_402_PAYMENT_REQUIRED,
                 f"Số dư không đủ cho 1 giờ sạc ({price:,.2f} ₫). Vui lòng nạp thêm tiền.",
             )
 
-    session = ChargingSession(
-        user_id=user.id if user is not None else None,
+    session = session_repo.create(
         charger_id=charger_id,
         start_time=now,
-        total_amount=Decimal("0.00"),
-        status="charging",
+        user_id=user.id if user is not None else None,
     )
-    db.add(session)
-    await db.flush()
+    await session_repo.flush()
 
     charger.status = "charging"
 
-    await db.commit()
-    await db.refresh(session)
+    await session_repo.commit()
+    await session_repo.refresh(session)
 
-    guest_token = make_guest_token(session.id, session.start_time) if user is None else None
+    guest_token = (
+        make_guest_token(session.id, session.start_time) if user is None else None
+    )
     return session, guest_token, price
 
 
@@ -91,18 +93,19 @@ async def stop_session(
     user: User | None,
     guest_token: str | None,
 ) -> tuple[ChargingSession, Payment]:
-    preview = await db.get(ChargingSession, session_id)
+    charger_repo = ChargerRepository(db)
+    session_repo = SessionRepository(db)
+
+    preview = await session_repo.get_by_id(session_id)
     if preview is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy phiên sạc.")
 
     # Khoá theo đúng thứ tự charger -> session để tránh deadlock với ticker.
-    charger = await db.get(Charger, preview.charger_id, with_for_update=True)
+    charger = await charger_repo.get_by_id(preview.charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
 
-    session = await db.scalar(
-        select(ChargingSession).where(ChargingSession.id == session_id).with_for_update()
-    )
+    session = await session_repo.get_by_id(session_id, for_update=True)
     if session is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy phiên sạc.")
     if session.status != "charging":
@@ -116,7 +119,8 @@ async def stop_session(
             )
     elif user is None:
         raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED, "Bạn cần đăng nhập để kết thúc phiên sạc này."
+            status.HTTP_401_UNAUTHORIZED,
+            "Bạn cần đăng nhập để kết thúc phiên sạc này.",
         )
     elif user.id != session.user_id:
         raise HTTPException(
@@ -124,8 +128,8 @@ async def stop_session(
         )
 
     payment = await settle_session(db, charger, session, datetime.now(timezone.utc))
-    await db.commit()
-    await db.refresh(session)
+    await session_repo.commit()
+    await session_repo.refresh(session)
     return session, payment
 
 
@@ -142,6 +146,9 @@ async def settle_session(
     ``free_of_charge`` dùng cho UC-09 (admin chuyển trụ sang offline): không thu phí,
     hoàn 100% cọc còn hiệu lực của user.
     """
+    user_repo = UserRepository(db)
+    payment_repo = PaymentRepository(db)
+
     price = await lookups.get_price_per_hour(db, charger)
     total = (
         Decimal("0.00")
@@ -159,7 +166,7 @@ async def settle_session(
     if session.user_id is None:
         paid_amount = total
     else:
-        account = await db.get(User, session.user_id, with_for_update=True)
+        account = await user_repo.get_by_id(session.user_id, for_update=True)
         if account is not None:
             if free_of_charge:
                 if own_reservation is not None and own_reservation.status == "booked":
@@ -188,16 +195,15 @@ async def settle_session(
                 account.balance = money(Decimal(account.balance) - total)
                 paid_amount = total
 
-    payment = Payment(
+    payment = payment_repo.create(
         session_id=session.id,
         user_id=session.user_id,
         amount=money(paid_amount),
         paid_at=ended_at,
     )
-    db.add(payment)
 
     if charger.status != "offline":
         charger.status = "available"
 
-    await db.flush()
+    await payment_repo.flush()
     return payment
