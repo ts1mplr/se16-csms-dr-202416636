@@ -108,19 +108,48 @@ SEED_STATIONS = (
 )
 
 
+def _seed_accounts() -> tuple[dict, ...]:
+    return (
+        {
+            "username": settings.admin_username,
+            "password": settings.admin_password,
+            "is_admin": True,
+            "balance": Decimal("5000000"),
+        },
+        {
+            "username": settings.demo_username,
+            "password": settings.demo_password,
+            "is_admin": False,
+            "balance": Decimal("1000000"),
+        },
+        {
+            "username": "user2",
+            "password": settings.demo_password,
+            "is_admin": False,
+            "balance": Decimal("500000"),
+        },
+    )
+
+
 async def seed_all(db: AsyncSession) -> None:
     """Seed idempotent: chạy lại nhiều lần không nhân đôi dữ liệu."""
     user_repo = UserRepository(db)
     station_repo = StationRepository(db)
     charger_repo = ChargerRepository(db)
 
-    if not await user_repo.exists_by_username(settings.admin_username):
-        user_repo.create(
-            username=settings.admin_username,
-            password_hash=hash_password(settings.admin_password),
-            is_admin=True,
-            balance=Decimal("5000000.00"),
-        )
+    seen_usernames: set[str] = set()
+    for account in _seed_accounts():
+        username = account["username"]
+        if username in seen_usernames:
+            continue
+        seen_usernames.add(username)
+        if not await user_repo.exists_by_username(username):
+            user_repo.create(
+                username=username,
+                password_hash=hash_password(account["password"]),
+                is_admin=account["is_admin"],
+                balance=account["balance"],
+            )
     await user_repo.flush()
 
     for spec in SEED_STATIONS:
