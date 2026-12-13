@@ -154,6 +154,46 @@ Khi backend khởi động lần đầu, hệ thống tự tạo bảng và seed
 
 ---
 
+## Build & kiểm tra nhanh
+
+Hướng dẫn chi tiết (yêu cầu môi trường, luồng CI, xử lý lỗi) xem tại **[`docs/build.md`](docs/build.md)**.
+
+### Windows — PowerShell (không cần `make`)
+
+```powershell
+.\scripts\build.ps1            # backend + frontend
+.\scripts\build.ps1 backend    # compileall + import OpenAPI
+.\scripts\build.ps1 frontend   # tsc -b + vite build
+.\scripts\build.ps1 docker     # build & khởi động stack, chờ /api/health
+.\scripts\build.ps1 verify     # tất cả các bước trên
+```
+
+> Nếu bị chặn Execution Policy: `powershell -ExecutionPolicy Bypass -File .\scripts\build.ps1`
+
+### Linux/macOS — Make
+
+```bash
+make help        # danh sách lệnh
+make backend     # cài deps + compileall + OpenAPI
+make frontend    # npm ci + tsc -b + vite build
+make docker      # build & khởi động stack + chờ health
+make verify      # toàn bộ
+make clean       # dọn artefact build & volume docker
+```
+
+### Tài liệu kỹ thuật khác
+
+| Tài liệu | Nội dung |
+| --- | --- |
+| [`AGENTS.md`](AGENTS.md) | Đặc tả kiến trúc, database, 9 Use Case và 8 Edge Case |
+| [`docs/sprint-backlogs.md`](docs/sprint-backlogs.md) | Sprint Backlog 1 & 2, ma trận truy vết UC/EB |
+| [`docs/component-diagram.md`](docs/component-diagram.md) | Component / Deployment / Sequence Diagram |
+| [`docs/test-scenario.md`](docs/test-scenario.md) | 3 kịch bản kiểm thử End-to-End |
+| [`docs/design-pattern-singleton.md`](docs/design-pattern-singleton.md) | Design pattern Singleton và cách áp dụng trong CSMS |
+| [`docs/build.md`](docs/build.md) | Hướng dẫn build & kiểm tra chi tiết |
+
+---
+
 ## Cấu hình biến môi trường
 
 | Biến | Mặc định (`.env.example` / `config.py`) | Mô tả |
