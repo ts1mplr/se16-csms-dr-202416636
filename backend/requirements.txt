@@ -1,5 +1,6 @@
 fastapi[standard]
 sqlalchemy[asyncio]
 asyncpg
+alembic
 pwdlib[argon2]
 python-jose[cryptography]

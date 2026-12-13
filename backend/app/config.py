@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5174,http://localhost:5173"
     admin_username: str = "admin"
     admin_password: str = "admin123"
+    demo_username: str = "user"
+    demo_password: str = "123456"
 
     # Quy tắc nghiệp vụ có thể tinh chỉnh qua biến môi trường
     min_reservation_minutes: int = 15
