@@ -6,14 +6,9 @@ services:
     volumes:
       - db_data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-csms} -d ${POSTGRES_DB:-csms}"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-    restart: unless-stopped
-
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
   backend:
-    build: ./backend
+    build: backend
     env_file:
       - .env
     ports:
@@ -21,15 +16,12 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    restart: unless-stopped
-
   frontend:
-    build: ./frontend/app
+    build: frontend
     ports:
       - 5173:80
     depends_on:
       - backend
-    restart: unless-stopped
 
 volumes:
   db_data:
