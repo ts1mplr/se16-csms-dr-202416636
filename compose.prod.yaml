@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:18-alpine
+    env_file:
+      - .env
+    volumes:
+      - db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+  backend:
+    image: anhduclee/csms-backend
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+  frontend:
+    image: anhduclee/csms-frontend
+    ports:
+      - 5173:80
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
