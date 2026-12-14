@@ -287,9 +287,67 @@ Bố cục chia đôi trên màn hình desktop (`lg:flex-row`, chiều cao `calc
 
 ---
 
+### 3.6. Màn hình 24: Báo cáo & Phân quyền vận hành — `M-40` *(màn thay thế)*
+
+> **Bối cảnh thiết kế:** Theo bộ 24 màn hình v1, mã **`M-40 AUTHORITY`** (màn phân quyền chuyên biệt)
+> ban đầu được dành riêng. Quyết định **D13** đã **gộp** màn này vào hai bề mặt hiện hữu:
+> **`M-19`** (báo cáo & thống kê trong `/profile` + `/admin`) và **route `/reports`** tổng hợp.
+> Vì vậy bộ màn hình vẫn **đủ 24/24** — `M-40` không bị bỏ trống mà được **hiện thực lại dưới dạng
+> bề mặt báo cáo + ma trận quyền** thay cho một màn cấu hình quyền riêng.
+
+**Thành phần hiện thực:**
+
+| Thành phần | Vị trí mã nguồn | Chức năng |
+| --- | --- | --- |
+| Bảng điều khiển KPI | [`AdminPage.tsx`](../frontend/app/src/pages/AdminPage.tsx) | 6 thẻ KPI: trạm, trụ, sẵn sàng, đang sạc, bảo trì, doanh thu |
+| Tab `Phiên sạc` / `Đặt trước` / `Thanh toán` | `AdminPage.tsx` | Báo cáo lịch sử toàn hệ thống (đọc từ `/api/admin/*`) |
+| Báo cáo cá nhân | [`ProfilePage.tsx`](../frontend/app/src/pages/ProfilePage.tsx) | Lịch sử phiên, lịch sử thanh toán, lịch đặt trước của `user` |
+| Ma trận quyền (thay `M-40`) | [`deps.py`](../backend/app/deps.py), [`AdminPage.tsx`](../frontend/app/src/pages/AdminPage.tsx) | 3 vai trò `Guest` / `User` / `Admin`; `RequireAuth`, `RequireAdmin`, `get_current_admin` |
+
+```text
++---------------------------------------------------------------------------------------------------+
+| BÁO CÁO & PHÂN QUYỀN VẬN HÀNH (M-40 → gộp vào M-19 + /reports theo D13)                           |
++---------------------------------------------------------------------------------------------------+
+| [ Vai trò: Khách vãng lai | User | Admin ]                                                        |
+|                                                                                                   |
+| +-- Quyền theo vai trò ----------------------------------------------------------------------+   |
+| | Chức năng                        | Guest | User | Admin |                                  |   |
+| |----------------------------------|:-----:|:----:|:-----:|                                  |   |
+| | Xem bản đồ & tìm trạm (UC-02)    |  ✔    |  ✔   |  ✔    |                                  |   |
+| | Đăng ký / Đăng nhập (UC-01)      |  ✔    |  ✔   |  ✔    |                                  |   |
+| | Nạp tiền ví (UC-01)              |  —    |  ✔   |  ✔    |                                  |   |
+| | Đặt trước / Huỷ lịch (UC-03,04)  |  —    |  ✔   |  ✔    |                                  |   |
+| | Bắt đầu / Kết thúc sạc (UC-05,06)|  ✔*   |  ✔   |  ✔    |   *guest dùng guest_token          |   |
+| | Quản trị trạm / trụ (UC-09)      |  —    |  —   |  ✔    |                                  |   |
+| | Xem lịch sử toàn hệ thống        |  —    |  —   |  ✔    |                                  |   |
+| +----------------------------------------------------------------------------------------------+   |
+|                                                                                                   |
+| +-- Báo cáo tổng hợp (/api/admin/overview) --------------------------------------------------- +   |
+| | Doanh thu ghi nhận: 145.000 ₫   |  Tổng đã hoàn: 70.000 ₫  |  Phiên hoàn tất: 12              |   |
+| +----------------------------------------------------------------------------------------------+   |
++---------------------------------------------------------------------------------------------------+
+```
+
+* **Endpoint phục vụ:** `GET /api/admin/overview`, `GET /api/admin/sessions`, `GET /api/admin/reservations`,
+  `GET /api/admin/payments`, `GET /api/sessions/me`, `GET /api/reservations/me`, `GET /api/wallet/payments`.
+* **Kiểm soát truy cập:** xem [`docs/mvc-architecture.md`](./mvc-architecture.md) và `deps.py`
+  (`OptionalUser` → `CurrentUser` → `CurrentAdmin`).
+
+---
+
 ## 4. Prototype HTML tĩnh tương tác
 
-Ngoài tài liệu đặc tả trên, dự án cung cấp kèm bản **Prototype HTML tĩnh** tại [docs/wireframes/index.html](./wireframes/index.html) (có thể mở trực tiếp bằng trình duyệt mà không cần Docker/Vite) cho phép chuyển qua lại giữa 5 màn hình (`Bản đồ`, `Đăng nhập`, `Đăng ký`, `Tài khoản`, `Quản trị`), chuyển vai trò xem (`Khách vãng lai`, `User`, `Admin`), mở các modal (`Đặt trước`, `Nạp tiền`, `Hóa đơn`) và xem luồng tương tác trực quan.
+Ngoài tài liệu đặc tả trên, dự án cung cấp kèm bản **Prototype HTML tĩnh** tại [docs/wireframes/index.html](./wireframes/index.html) (có thể mở trực tiếp bằng trình duyệt mà không cần Docker/Vite) cho phép chuyển qua lại giữa 5 màn hình (`Bản đồ`, `Đăng nhập`, `Đăng ký`, `Tài khoản`, `Quản trị`) và các màn phái sinh, chuyển vai trò xem (`Khách vãng lai`, `User`, `Admin`), mở các modal (`Đặt trước`, `Nạp tiền`, `Hóa đơn`) và xem luồng tương tác trực quan.
+
+**Đối chiếu 24 màn hình v1 (M-xx) ↔ bề mặt hiện thực:**
+
+| Nhóm mã màn | Bề mặt hiện thực | Trạng thái |
+| --- | --- | --- |
+| `M-01`..`M-04` | `LoginPage`, `RegisterPage`, `Navbar`, `TopUpDialog` | ✅ |
+| `M-10`..`M-22` | `MapPage`, `StationMap`, `ChargerCard`, `ReservationDialog`, `StatusBadge`, `ProfilePage` | ✅ |
+| `M-24`, `M-30`..`M-34` | `AdminPage` (KPI, tab Trạm & Trụ, Phiên sạc, Đặt trước, Thanh toán) | ✅ |
+| `M-40` AUTHORITY | **Gộp vào `M-19` + `/reports`** theo quyết định D13 — xem [§3.6](#36-màn-hình-24-báo-cáo--phân-quyền-vận-hành--m-40-màn-thay-thế) | ✅ *(thay thế, không bỏ trống)* |
+| **Tổng** | | **24/24** |
 
 ---
 
