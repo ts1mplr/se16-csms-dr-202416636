@@ -1,14 +1,35 @@
 # Link Demo & Thông tin Tài khoản kiểm thử — CSMS
 
-Tài liệu này cung cấp địa chỉ truy cập bản demo, cách khởi chạy nhanh tại máy cục bộ và danh sách tài khoản/dữ liệu mẫu cho từng vai trò trong hệ thống CSMS (Dòng 39 checklist).
+Tài liệu này cung cấp địa chỉ truy cập bản demo (**đã triển khai công khai trên Internet** và cách khởi chạy tại máy cục bộ) cùng danh sách tài khoản/dữ liệu mẫu cho từng vai trò trong hệ thống CSMS (Dòng 39 checklist).
 
 ---
 
 ## 1. Link Demo & Địa chỉ truy cập
 
-- **Môi trường public (Internet):** Hiện dự án **chưa triển khai lên server public**; toàn bộ quá trình demo và nghiệm thu chạy trực tiếp trên máy cục bộ qua Docker Compose ([`compose.yaml`](../compose.yaml)).
+### 1.1 Môi trường public (Internet) — **đã triển khai**
 
-### 1.1 Địa chỉ & cổng khi chạy Docker Compose (khuyên dùng)
+- **Link demo chính thức:** **<https://csms.anhduclee.io.vn>**
+- Frontend (React SPA, Nginx) và Backend (FastAPI) phục vụ **cùng một origin**; Nginx reverse proxy
+  đường dẫn `/api/` sang backend nên trình duyệt gọi `/api/*` trực tiếp, không cần cấu hình CORS riêng.
+- Chứng chỉ HTTPS đã bật — toàn bộ truy cập qua `https://`.
+
+| Thành phần | Địa chỉ truy cập (public) | Trạng thái |
+| --- | --- | --- |
+| **Giao diện web (Frontend)** | <https://csms.anhduclee.io.vn> | ✅ `200 OK` — trang CSMS |
+| **REST API (qua Nginx proxy)** | <https://csms.anhduclee.io.vn/api> | ✅ `200 OK` |
+| **Health Check** | <https://csms.anhduclee.io.vn/api/health> | ✅ `{"status":"ok"}` |
+| **Danh sách trạm (kiểm chứng dữ liệu)** | <https://csms.anhduclee.io.vn/api/stations> | ✅ 14 trạm / 38 trụ |
+| **Swagger UI (API Docs)** | <https://csms.anhduclee.io.vn/docs> | Mở khi cần xem OpenAPI tương tác |
+| **PostgreSQL** | Nội bộ server | Không mở ra Internet |
+
+> **Kiểm chứng nhanh bằng terminal:**
+> ```bash
+> curl -fsS https://csms.anhduclee.io.vn/api/health
+> # {"status":"ok"}
+> curl -fsS https://csms.anhduclee.io.vn/api/stations | head -c 200
+> ```
+
+### 1.2 Địa chỉ & cổng khi chạy Docker Compose tại máy cục bộ (dự phòng / phát triển)
 
 | Thành phần | Địa chỉ truy cập | Ghi chú |
 | --- | --- | --- |
@@ -18,7 +39,7 @@ Tài liệu này cung cấp địa chỉ truy cập bản demo, cách khởi ch�
 | **Health Check** | `http://localhost:8000/api/health` | Trả về `{"status": "ok"}` |
 | **PostgreSQL** | `db:5432` *(chỉ trong mạng Docker)* | Không mở cổng ra máy host theo `compose.yaml` |
 
-### 1.2 Địa chỉ khi chạy phát triển cục bộ (Dev mode)
+### 1.3 Địa chỉ khi chạy phát triển cục bộ (Dev mode)
 
 - **Frontend (`npm run dev`):** `http://localhost:5173` (file [`frontend/app/vite.config.ts`](../frontend/app/vite.config.ts) proxy `/api` về `http://localhost:8001`).
 - **Backend (`fastapi dev app/main.py --port 8001`):** `http://localhost:8001`.
@@ -26,6 +47,13 @@ Tài liệu này cung cấp địa chỉ truy cập bản demo, cách khởi ch�
 ---
 
 ## 2. Hướng dẫn khởi chạy bản Demo nhanh
+
+### 2.1 Dùng trực tiếp bản public (không cần cài đặt)
+
+Mở <https://csms.anhduclee.io.vn>, đăng nhập bằng tài khoản ở mục 3 (hoặc tự đăng ký tài khoản mới
+tại `/register` rồi nạp tiền ví giả lập).
+
+### 2.2 Chạy cục bộ bằng Docker Compose
 
 Chi tiết cấu hình và build tooling xem thêm tại [`docs/build.md`](./build.md).
 
@@ -55,14 +83,14 @@ Khi backend khởi động, hàm `seed_all` trong [`backend/app/seed.py`](../bac
 | Vai trò | Tên đăng nhập | Mật khẩu | Số dư ban đầu | Cách sử dụng / Phạm vi truy cập |
 | --- | --- | --- | --- | --- |
 | **Admin** *(seed tự động)* | `admin` | `123456` | `5.000.000 ₫` | Cấu hình bởi `ADMIN_USERNAME` / `ADMIN_PASSWORD` trong [`.env.example`](../.env.example). Truy cập `/admin` để xem tổng quan, thêm/sửa/xóa trạm & trụ, chuyển trụ sang `offline`/`available`. *(Lưu ý: nếu chạy không có `.env`, fallback trong `config.py` là `admin` / `admin123`.)* |
-| **User thường** *(tự đăng ký)* | Tự chọn (`>= 3` ký tự) | Tự chọn (`>= 6` ký tự) | `0 ₫` | `seed.py` không tạo sẵn user thường. Đăng ký tại `http://localhost:5173/register` hoặc `POST /api/auth/register`, sau đó vào `/profile` nạp ví giả lập (tối đa `100.000.000 ₫`/lần) để đặt trước và sạc xe. |
-| **Khách vãng lai (Guest)** | Không cần tài khoản | Không cần | Không dùng ví | Mở thẳng `http://localhost:5173/`, chọn trụ `available` và bấm sạc ngay. Hệ thống cấp `guest_token` (HMAC-SHA256) và Frontend tự lưu tạm để gửi qua header `X-Guest-Token` khi dừng phiên và thanh toán sau. |
+| **User thường** *(tự đăng ký)* | Tự chọn (`>= 3` ký tự) | Tự chọn (`>= 6` ký tự) | `0 ₫` | `seed.py` không tạo sẵn user thường. Đăng ký tại <https://csms.anhduclee.io.vn/register> hoặc `POST /api/auth/register`, sau đó vào `/profile` nạp ví giả lập (tối đa `100.000.000 ₫`/lần) để đặt trước và sạc xe. |
+| **Khách vãng lai (Guest)** | Không cần tài khoản | Không cần | Không dùng ví | Mở thẳng <https://csms.anhduclee.io.vn>, chọn trụ `available` và bấm sạc ngay. Hệ thống cấp `guest_token` (HMAC-SHA256) và Frontend tự lưu tạm để gửi qua header `X-Guest-Token` khi dừng phiên và thanh toán sau. |
 
 ---
 
 ## 4. Dữ liệu trạm sạc & trụ sạc được seed sẵn
 
-Hàm `seed_all` tạo sẵn **14 trạm sạc** tại Hà Nội với tổng cộng **38 trụ** ở trạng thái `available`, đơn giá dao động từ `25.000 ₫/giờ` đến `50.000 ₫/giờ`:
+Hàm `seed_all` tạo sẵn **14 trạm sạc** tại Hà Nội với tổng cộng **38 trụ** ở trạng thái `available`, đơn giá dao động từ `25.000 ₫/giờ` đến `50.000 ₫/giờ`. Danh sách dưới đây **khớp với dữ liệu đang trả về từ bản public** (<https://csms.anhduclee.io.vn/api/stations>):
 
 | STT | Tên / Địa chỉ trạm | Đơn giá (VND/giờ) | Mã các trụ sạc |
 | :---: | --- | :---: | --- |

@@ -12,7 +12,7 @@ Dự án kiểm thử theo 3 lớp bám sát 9 Use Case (`UC-01`..`UC-09`) và 8
 | --- | --- | --- | --- |
 | **1. Kiểm tra tĩnh & Build** | Backend (`backend/app/`) & Frontend (`frontend/app/`) | `python -m compileall`, import OpenAPI schema, `oxlint`, `tsc -b && vite build` (tự động hóa qua [`Makefile`](../Makefile) và [`scripts/build.ps1`](../scripts/build.ps1)) | Phát hiện lỗi cú pháp, lỗi kiểu TypeScript, lỗi đóng gói |
 | **2. Kiểm thử API & Nghiệp vụ** | 23 endpoint ở 6 router (`auth`, `wallet`, `stations`, `reservations`, `sessions`, `admin`) & hàm tính phí (`pricing.py`) | `pytest` + `httpx` chạy trên FastAPI và PostgreSQL thật ([`tests/smoke/test_csms_e2e.py`](../tests/smoke/test_csms_e2e.py)) | Xác thực JWT / `X-Guest-Token`, tính cọc/hoàn cọc (100% / 50%), chặn trùng lịch, hoàn tiền khi Admin chuyển `offline` |
-| **3. Kiểm thử E2E & Giao diện thủ công** | Luồng liên phân hệ FE (`http://localhost:5173`) + BE (`http://localhost:8000/docs`) + `ticker` 5 giây | Thực thi theo kịch bản E2E-1..E2E-3 trong [`docs/test-scenario.md`](./test-scenario.md) và kiểm thử trình duyệt | Bản đồ Leaflet, tìm kiếm tiếng Việt không dấu, polling realtime 5s, các kịch bản phụ thuộc đồng hồ thực (`ticker`, no-show) |
+| **3. Kiểm thử E2E & Giao diện thủ công** | Luồng liên phân hệ FE + BE trên **bản public** (<https://csms.anhduclee.io.vn> và <https://csms.anhduclee.io.vn/docs>) hoặc cục bộ (`http://localhost:5173` + `http://localhost:8000/docs`) + `ticker` 5 giây | Thực thi theo kịch bản E2E-1..E2E-3 trong [`docs/test-scenario.md`](./test-scenario.md) và kiểm thử trình duyệt | Bản đồ Leaflet, tìm kiếm tiếng Việt không dấu, polling realtime 5s, các kịch bản phụ thuộc đồng hồ thực (`ticker`, no-show) |
 
 ---
 

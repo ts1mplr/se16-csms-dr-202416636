@@ -13,6 +13,7 @@ Hệ thống mô phỏng ứng dụng quản lý trạm sạc xe điện dạng 
 - **Backend (`/backend`):** Python, FastAPI, `SQLAlchemy[asyncio]`, `asyncpg`, `pwdlib[argon2]`, Pydantic v2
 - **Frontend (`/frontend`):** React (TypeScript `.tsx`), Tailwind CSS, Leaflet.js (`react-leaflet` hoặc `leaflet`)
 - **Triển khai:** Docker Compose (`docker-compose.yml` ở thư mục gốc chạy đồng thời `db`, `backend`, `frontend`)
+- **Môi trường public:** **<https://csms.anhduclee.io.vn>** — đã triển khai, HTTPS, Nginx reverse proxy `/api/` → backend
 
 ### Cấu trúc thư mục chuẩn
 ```text

@@ -1,6 +1,6 @@
 # Deployment Diagram — CSMS (Hệ thống Quản lý Trạm Sạc Xe Điện — Giả lập)
 
-Tài liệu này đặc tả chi tiết **Deployment Diagram** (Dòng 13 checklist bàn giao, thuộc nhóm UML Diagrams), phản ánh đúng cấu trúc triển khai thực tế của hệ thống CSMS qua Docker Compose ([`compose.yaml`](../compose.yaml)), hai `Dockerfile`, cấu hình Nginx ([`frontend/app/nginx.conf`](../frontend/app/nginx.conf)) và chế độ phát triển cục bộ ([`frontend/app/vite.config.ts`](../frontend/app/vite.config.ts)).
+Tài liệu này đặc tả chi tiết **Deployment Diagram** (Dòng 13 checklist bàn giao, thuộc nhóm UML Diagrams), phản ánh đúng cấu trúc triển khai thực tế của hệ thống CSMS qua Docker Compose ([`compose.yaml`](../compose.yaml)), hai `Dockerfile`, cấu hình Nginx ([`frontend/nginx.conf`](../frontend/nginx.conf)) và chế độ phát triển cục bộ ([`frontend/app/vite.config.ts`](../frontend/app/vite.config.ts)).
 
 > Xem thêm bức tranh tổng hợp 6 loại sơ đồ tại [`docs/uml-diagrams.md`](./uml-diagrams.md) và sơ đồ thành phần chi tiết tại [`docs/component-diagram.md`](./component-diagram.md).
 
@@ -10,10 +10,20 @@ Tài liệu này đặc tả chi tiết **Deployment Diagram** (Dòng 13 checkli
 
 Hệ thống chạy 3 container (`frontend`, `backend`, `db`) trong cùng một bridge network mặc định của Docker Compose (`csms_default`), kết nối trực tiếp tới trình duyệt người dùng trên máy host.
 
+> **Trạng thái triển khai:** hệ thống đã được **triển khai công khai** tại
+> **<https://csms.anhduclee.io.vn>** (HTTPS). Trên môi trường public, một reverse proxy có TLS phía
+> trước ánh xạ domain tới container `frontend`; Nginx trong container tiếp tục proxy `/api/*` sang
+> `backend:8000` như sơ đồ dưới đây.
+
 ```mermaid
 flowchart TB
     Browser["🖥️ Trình duyệt người dùng<br/>(User / Guest / Admin)"]
+    PublicBrowser["🌍 Trình duyệt qua Internet<br/>https://csms.anhduclee.io.vn"]
     DevClient["🛠️ Dev / QA Client<br/>(Swagger UI / curl / pytest)"]
+
+    subgraph Edge["🔐 Edge (Public)"]
+        TLS["Reverse Proxy + TLS<br/>csms.anhduclee.io.vn:443 → frontend:80"]
+    end
 
     subgraph Host["🖧 Máy Host (Docker Compose — compose.yaml)"]
         subgraph Network["🌐 Docker Bridge Network (csms_default)"]
@@ -33,7 +43,9 @@ flowchart TB
         end
     end
 
-    Browser -->|"HTTP :5173 → :80"| Nginx
+    PublicBrowser -->|"HTTPS :443"| TLS
+    TLS -->|"HTTP :80"| Nginx
+    Browser -->|"HTTP :5173 → :80 (local)"| Nginx
     DevClient -->|"HTTP :8000 (API & /docs)"| FastAPI
     Nginx -->|"HTTP proxy_pass :8000<br/>(nội bộ Docker)"| FastAPI
     FastAPI -->|"asyncpg TCP :5432<br/>DATABASE_URL (@db:5432/csms)"| Postgres
@@ -68,7 +80,7 @@ flowchart LR
 
 | Node / Service | Artifact / Image gốc | Cổng nội bộ | Cổng Host | Phụ thuộc khởi động | Restart Policy |
 | --- | --- | :---: | :---: | --- | --- |
-| **`frontend`** | Build từ [`frontend/app/Dockerfile`](../frontend/app/Dockerfile) (`node:22-alpine` → `nginx:alpine`) + [`nginx.conf`](../frontend/app/nginx.conf) | `80` | `5173` | `backend` | `unless-stopped` |
+| **`frontend`** | Build từ [`frontend/Dockerfile`](../frontend/Dockerfile) (`node:22-alpine` → `nginx:alpine`) + [`nginx.conf`](../frontend/nginx.conf) | `80` | `5173` | `backend` | `unless-stopped` |
 | **`backend`** | Build từ [`backend/Dockerfile`](../backend/Dockerfile) (`python:3.12-slim` + `requirements.txt` + `app/`) | `8000` | `8000` | `db` (`condition: service_healthy`) | `unless-stopped` |
 | **`db`** | `postgres:18-alpine` + volume `db_data` (`/var/lib/postgresql`) | `5432` | *(không publish)* | — | `unless-stopped` |
 

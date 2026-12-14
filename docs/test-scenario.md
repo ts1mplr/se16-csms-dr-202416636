@@ -2,7 +2,7 @@
 
 > Tài liệu mô tả **3 kịch bản kiểm thử End-to-End (E2E)** liên phân hệ, cùng bảng tiêu chí Pass/Fail và bảng dữ liệu tính toán mẫu.
 >
-> **Phạm vi:** kịch bản được thiết kế để chạy **thủ công** qua Swagger UI (`http://localhost:8000/docs`) hoặc qua giao diện web (`http://localhost:5173`) sau khi khởi động stack bằng `docker compose up --build -d`.
+> **Phạm vi:** kịch bản được thiết kế để chạy **thủ công** qua Swagger UI (<https://csms.anhduclee.io.vn/docs> ở bản public, hoặc `http://localhost:8000/docs` khi chạy cục bộ) hoặc qua giao diện web (<https://csms.anhduclee.io.vn> / `http://localhost:5173`) sau khi khởi động stack bằng `docker compose up --build -d`.
 >
 > Trạng thái "Kết quả mong đợi" được suy ra từ **mã nguồn thực tế** và các giá trị mặc định trong `backend/app/config.py` và `backend/app/seed.py`.
 

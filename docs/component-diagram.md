@@ -71,7 +71,7 @@ graph TB
 | --- | --- | --- |
 | **React SPA** | Giao diện người dùng: bản đồ, đặt chỗ, sạc, quản trị | `frontend/app/src/` |
 | **Leaflet.js** | Hiển thị 14 trạm sạc theo toạ độ `lat`/`lon` | `frontend/app/src/components/StationMap.tsx` |
-| **Nginx** | Phục vụ static build + proxy `/api/` tới backend, SPA fallback | `frontend/app/nginx.conf` |
+| **Nginx** | Phục vụ static build + proxy `/api/` tới backend, SPA fallback | `frontend/nginx.conf` |
 | **Routers** | Định nghĩa endpoint HTTP, validate request/response bằng Pydantic | `backend/app/routers/` |
 | **Dependency Layer** | Xác thực JWT, phân biệt ẩn danh / user / admin | `backend/app/deps.py` |
 | **Service Layer** | Toàn bộ logic nghiệp vụ: đặt chỗ, phiên sạc, tính tiền, đối soát cọc | `backend/app/services/` |
@@ -166,8 +166,9 @@ graph TB
         end
     end
 
-    USER["👤 Người dùng"] -- "http://localhost:5173" --> FE1
-    DEV["👤 Dev / Swagger"] -- "http://localhost:8000/docs" --> BE1
+    USER["👤 Người dùng (public)<br/>https://csms.anhduclee.io.vn"] -- "HTTPS :443 → :80" --> FE1
+    LOCAL["👤 Người dùng (cục bộ)"] -- "http://localhost:5173" --> FE1
+    DEV["👤 Dev / Swagger"] -- "https://csms.anhduclee.io.vn/docs<br/>http://localhost:8000/docs" --> BE1
     FE1 -- "proxy_pass http://backend:8000" --> BE1
     BE1 -- "DATABASE_URL<br/>postgresql+asyncpg://...@db:5432/csms" --> DB1
     BE -- "depends_on:<br/>condition: service_healthy" --> DB

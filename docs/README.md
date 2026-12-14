@@ -2,6 +2,8 @@
 
 Tài liệu này tổng hợp và lập chỉ mục toàn bộ tài liệu kỹ thuật hiện có trong repository `csms` (Dòng 47 checklist), giúp tra cứu nhanh theo từng mảng: tổng quan, kiến trúc/UML, thiết kế backend & API, design patterns, kiểm thử và hướng dẫn build/demo.
 
+> 🌐 **Bản demo đã triển khai công khai: <https://csms.anhduclee.io.vn>** — xem chi tiết tại [`demo-and-accounts.md`](./demo-and-accounts.md) và [`deploy-environment.md`](./deploy-environment.md).
+
 ---
 
 ## 1. Thống kê tổng quan tài liệu hiện có
@@ -10,7 +12,7 @@ Tài liệu này tổng hợp và lập chỉ mục toàn bộ tài liệu kỹ 
 | --- | :---: | --- |
 | **Tài liệu gốc & Đặc tả hệ thống** | 2 file `.md` | `README.md`, `AGENTS.md` |
 | **Kiến trúc, UML & Quản lý Sprint (`docs/`)** | 5 file `.md` | `docs/README.md`, `docs/sprint-backlogs.md`, `docs/uml-diagrams.md`, `docs/component-diagram.md`, `docs/backend-design.md` |
-| **API & Giao tiếp hệ thống** | 1 file `.md` + Swagger UI | `docs/api-reference.md`, `http://localhost:8000/docs` *(khi backend chạy)* |
+| **API & Giao tiếp hệ thống** | 1 file `.md` + Swagger UI | `docs/api-reference.md`, <https://csms.anhduclee.io.vn/docs> *(bản public)* |
 | **Design Patterns (`docs/`)** | 4 file `.md` | `docs/design-patterns.md`, `docs/design-pattern-singleton.md`, `docs/design-pattern-strategy.md`, `docs/design-patterns-fastapi.md` |
 | **Kiểm thử (`docs/` & `tests/`)** | 4 file `.md` + 2 script `.py` | `docs/test-overview.md`, `docs/test-scenario.md`, `docs/test-execution-report.md`, `tests/README.md`, `tests/smoke/test_csms_e2e.py`, `backend/tests/` |
 | **Build, Triển khai & Demo (`docs/` & gốc)** | 2 file `.md` + 4 file cấu hình/script | `docs/build.md`, `docs/demo-and-accounts.md`, `compose.yaml`, `.env.example`, `Makefile`, `scripts/build.ps1` |
@@ -63,7 +65,9 @@ Tài liệu này tổng hợp và lập chỉ mục toàn bộ tài liệu kỹ 
 | Tài liệu / Cấu hình | Đường dẫn | Nội dung tóm tắt |
 | --- | --- | --- |
 | **Hướng dẫn Build** | [`docs/build.md`](./build.md) | Hướng dẫn build & verify bằng Docker Compose, `Makefile`, `scripts/build.ps1` và kiểm tra cục bộ BE/FE. |
-| **Link Demo & Tài khoản** | [`docs/demo-and-accounts.md`](./demo-and-accounts.md) | Địa chỉ/cổng truy cập local (`5173`, `8000`, `8001`), tài khoản Admin (`admin` / `123456`), cách tạo User, luồng Guest và danh sách 14 trạm / 38 trụ seed. |
+| **Link Demo & Tài khoản** | [`docs/demo-and-accounts.md`](./demo-and-accounts.md) | **Bản public: <https://csms.anhduclee.io.vn>**; địa chỉ/cổng local (`5173`, `8000`, `8001`), tài khoản Admin (`admin` / `123456`), cách tạo User, luồng Guest và danh sách 14 trạm / 38 trụ seed. |
+| **Môi trường Deploy** | [`docs/deploy-environment.md`](./deploy-environment.md) | Môi trường public (domain, HTTPS, Nginx proxy), Docker Compose, Dev và biến môi trường. |
+| **Deployment Guide** | [`docs/deployment-guide.md`](./deployment-guide.md) | Quy trình triển khai, checklist kiểm tra sau triển khai (bao gồm bản public đã kiểm chứng). |
 | **Docker Compose & Env** | [`compose.yaml`](../compose.yaml), [`.env.example`](../.env.example) | Định nghĩa 3 dịch vụ `db`, `backend`, `frontend` và các biến môi trường mặc định. |
 | **Build Automation** | [`Makefile`](../Makefile), [`scripts/build.ps1`](../scripts/build.ps1) | Các lệnh tự động kiểm tra backend, frontend và dựng Docker stack. |
 
@@ -72,5 +76,6 @@ Tài liệu này tổng hợp và lập chỉ mục toàn bộ tài liệu kỹ 
 ## 3. Ghi chú mở rộng
 
 - Một số tài liệu thành phần khác do các thành viên trong nhóm phụ trách riêng (như Use Case Diagram, Activity Diagram, Class Diagram, Test Plan, Functional/UI/Integration Test Cases, Test Data) sẽ được bổ sung liên kết trực tiếp vào các bảng tổng hợp tương ứng ngay sau khi các nhánh đó được gộp vào `main`.
-- Tài liệu API tương tác OpenAPI/Swagger luôn được FastAPI sinh tự động theo mã nguồn mới nhất tại `http://localhost:8000/docs` khi backend đang hoạt động.
+- Tài liệu API tương tác OpenAPI/Swagger luôn được FastAPI sinh tự động theo mã nguồn mới nhất tại <https://csms.anhduclee.io.vn/docs> (bản public) hoặc `http://localhost:8000/docs` khi chạy backend cục bộ.
 - **Kiến trúc Data Access:** từ 14/12/2026 backend dùng `app/db/queries/` (hàm async nhận `AsyncSession`) thay cho `app/repositories/` — xem [`design-patterns-fastapi.md`](./design-patterns-fastapi.md). Mọi tài liệu còn nhắc `lookups.py` hoặc `repositories/` đều là tài liệu cũ cần bỏ qua.
+- **Triển khai:** hệ thống **đã được deploy công khai** tại <https://csms.anhduclee.io.vn>. Mọi tài liệu chỉ nêu `localhost` là hướng dẫn cục bộ/dự phòng, không phải phạm vi duy nhất.

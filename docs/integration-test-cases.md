@@ -78,5 +78,7 @@ ADMIN_PASSWORD="123456" \
 cp .env.example .env
 docker compose up --build -d
 curl http://localhost:5173/api/health
+# Bản public (đã triển khai):
+curl https://csms.anhduclee.io.vn/api/health
 # Kết quả mong đợi: {"status":"ok"}
 ```

@@ -203,7 +203,7 @@ classDiagram
 
 ### Khóa hàng và xử lý đồng thời
 
-[Dịch vụ đặt lịch](../backend/app/services/reservation_service.py), [dịch vụ phiên](../backend/app/services/session_service.py) và [dịch vụ trụ](../backend/app/services/charger_service.py) yêu cầu `for_update=True` khi đọc tài khoản để trừ tiền hoặc hoàn cọc. [Repository cơ sở](../backend/app/repositories/base.py) chuyển tùy chọn này thành `with_for_update` của SQLAlchemy. Khi đặt lịch hoặc bắt đầu phiên, dịch vụ còn khóa hàng trụ để tuần tự hóa các yêu cầu cạnh tranh trên cùng trụ.
+[Dịch vụ đặt lịch](../backend/app/services/reservation_service.py), [dịch vụ phiên](../backend/app/services/session_service.py) và [dịch vụ trụ](../backend/app/services/charger_service.py) yêu cầu `for_update=True` khi đọc tài khoản để trừ tiền hoặc hoàn cọc. [Repository cơ sở](../backend/app/db/queries/) chuyển tùy chọn này thành `with_for_update` của SQLAlchemy. Khi đặt lịch hoặc bắt đầu phiên, dịch vụ còn khóa hàng trụ để tuần tự hóa các yêu cầu cạnh tranh trên cùng trụ.
 
 ### Vòng đời tác vụ nền và phạm vi Singleton
 

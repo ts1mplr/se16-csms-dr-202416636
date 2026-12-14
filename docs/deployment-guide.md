@@ -1,6 +1,24 @@
 # Deployment Guide — CSMS (Hệ thống Quản lý Trạm Sạc Xe Điện — Giả lập)
 
-> Tài liệu này hướng dẫn **triển khai, cấu hình môi trường, vận hành và kiểm tra sau triển khai** cho hệ thống **CSMS** (Dòng 35 checklist), bám sát cấu hình thực tế tại [`compose.yaml`](../compose.yaml), [`.env.example`](../.env.example), [`backend/Dockerfile`](../backend/Dockerfile), [`frontend/app/Dockerfile`](../frontend/app/Dockerfile) và [`frontend/app/nginx.conf`](../frontend/app/nginx.conf).
+> Tài liệu này hướng dẫn **triển khai, cấu hình môi trường, vận hành và kiểm tra sau triển khai** cho hệ thống **CSMS** (Dòng 35 checklist), bám sát cấu hình thực tế tại [`compose.yaml`](../compose.yaml), [`.env.example`](../.env.example), [`backend/Dockerfile`](../backend/Dockerfile), [`frontend/Dockerfile`](../frontend/Dockerfile) và [`frontend/nginx.conf`](../frontend/nginx.conf).
+
+---
+
+## 0. Trạng thái triển khai hiện tại
+
+Hệ thống **đã được triển khai công khai** trên Internet:
+
+| Hạng mục | Giá trị |
+| --- | --- |
+| **Link demo** | <https://csms.anhduclee.io.vn> |
+| **Health check** | <https://csms.anhduclee.io.vn/api/health> → `{"status":"ok"}` |
+| **Kiểm chứng dữ liệu** | <https://csms.anhduclee.io.vn/api/stations> → 14 trạm / 38 trụ `available` |
+| **HTTPS** | Đã bật (chứng chỉ hợp lệ) |
+| **Kiến trúc** | Nginx phục vụ SPA tĩnh + reverse proxy `/api/` → backend FastAPI; PostgreSQL chạy nội bộ, không mở cổng |
+
+Để triển khai lại từ đầu (máy chủ khác), làm theo mục 2–6 dưới đây. Với môi trường public, cần thêm
+một lớp Nginx/Traefik phía trước ánh xạ domain `csms.anhduclee.io.vn` (cổng 443) tới container
+`frontend`, do `compose.yaml` mặc định mở `5173:80`.
 
 ---
 
@@ -14,12 +32,20 @@ Hệ thống gồm **3 container** giao tiếp trong cùng Docker network mặc 
 | **`backend`** | `./backend` (Python 3.12 + FastAPI) | `8000:8000` | REST API, khởi tạo bảng + seed idempotent khi startup, chạy `ticker` mỗi `5s` |
 | **`frontend`** | `./frontend/app` (Node build → Nginx) | `5173:80` | Phục vụ static SPA + reverse proxy `/api/` → `http://backend:8000` |
 
+> **Trên môi trường public**, cổng host `5173` được ánh xạ tới domain `https://csms.anhduclee.io.vn`
+> qua một reverse proxy có TLS. Cách khuyến nghị để dùng cổng chuẩn:
+> ```bash
+> # ví dụ map thẳng cổng 80 của host bằng override file
+> echo 'services: { frontend: { ports: ["80:80"] } }' > compose.override.yaml
+> docker compose up -d
+> ```
+
 ---
 
 ## 2. Yêu cầu trước khi triển khai
 
 - **Docker Engine** & **Docker Compose v2** (đã kiểm chứng trên Docker Desktop `29.10.1` / Compose `v5.8.1`).
-- Cổng trống trên máy chủ/local: **`5173`** (Frontend) và **`8000`** (Backend API).
+- Cổng trống trên máy chủ/local: **`5173`** (Frontend) và **`8000`** (Backend API) — hoặc `80`/`443` nếu đặt sau reverse proxy.
 
 ---
 
@@ -129,6 +155,25 @@ Khi cần debug trực tiếp Backend/Frontend không qua container:
 ---
 
 ## 7. Checklist kiểm tra sau triển khai (Post-Deploy Verification)
+
+### 7.1 Môi trường PUBLIC — <https://csms.anhduclee.io.vn> ✅ đã kiểm chứng
+
+| STT | Hạng mục kiểm tra | URL | Kết quả thực tế |
+| :---: | --- | --- | --- |
+| 1 | Health check Backend | <https://csms.anhduclee.io.vn/api/health> | ✅ `200 OK` — `{"status":"ok"}` |
+| 2 | Reverse proxy `/api/` → Backend | <https://csms.anhduclee.io.vn/api/stations> | ✅ `200 OK` — JSON 14 trạm / 38 trụ |
+| 3 | Giao diện bản đồ Leaflet | <https://csms.anhduclee.io.vn> | ✅ Trang “CSMS – Quản lý trạm sạc xe điện”, 14 marker |
+| 4 | Đăng nhập Admin | <https://csms.anhduclee.io.vn/login> | Đăng nhập bằng tài khoản admin → `/admin` hiện thống kê |
+| 5 | Đăng ký User & nạp ví | <https://csms.anhduclee.io.vn/register> → `/profile` | Tạo tài khoản mới và nạp tiền VND thành công |
+| 6 | HTTPS | Bất kỳ URL nào ở trên | ✅ Chứng chỉ hợp lệ, không cảnh báo trình duyệt |
+
+```bash
+# Kiểm tra nhanh toàn bộ bằng terminal
+curl -fsS https://csms.anhduclee.io.vn/api/health          # {"status":"ok"}
+curl -fsS https://csms.anhduclee.io.vn/api/stations | head -c 200
+```
+
+### 7.2 Môi trường LOCAL (Docker Compose)
 
 | STT | Hạng mục kiểm tra | Lệnh / URL | Kết quả kỳ vọng |
 | :---: | --- | --- | --- |

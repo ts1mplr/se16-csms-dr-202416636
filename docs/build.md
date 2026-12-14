@@ -58,11 +58,11 @@ csms-frontend-1   csms-frontend  Up
 
 **Truy cập:**
 
-| Dịch vụ | URL |
-| --- | --- |
-| Giao diện web | http://localhost:5173 |
-| Swagger UI | http://localhost:8000/docs |
-| Health check | http://localhost:8000/api/health |
+| Dịch vụ | URL (cục bộ) | URL (public — đã triển khai) |
+| --- | --- | --- |
+| Giao diện web | http://localhost:5173 | <https://csms.anhduclee.io.vn> |
+| Swagger UI | http://localhost:8000/docs | <https://csms.anhduclee.io.vn/docs> |
+| Health check | http://localhost:8000/api/health | <https://csms.anhduclee.io.vn/api/health> |
 
 **Kiểm tra nhanh sau khi chạy:**
 
@@ -72,6 +72,13 @@ curl http://localhost:8000/api/health
 
 curl http://localhost:8000/api/stations | head -c 200
 # Danh sách 14 trạm sạc Hà Nội
+```
+
+**Kiểm tra bản public (không cần Docker):**
+
+```bash
+curl -fsS https://csms.anhduclee.io.vn/api/health
+# {"status":"ok"}
 ```
 
 **Dọn dẹp:**
@@ -231,7 +238,7 @@ EXPOSE 8000
 CMD ["fastapi", "run", "app/main.py"]
 ```
 
-### 5.2 Frontend (`frontend/app/Dockerfile`) — multi-stage
+### 5.2 Frontend (`frontend/Dockerfile`) — multi-stage
 
 | Stage | Base | Việc làm |
 | --- | --- | --- |

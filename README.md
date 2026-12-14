@@ -83,7 +83,24 @@
 
 ---
 
-## Cài đặt & Chạy bằng Docker Compose (Khuyên dùng)
+## 🌐 Bản demo trực tuyến (đã triển khai)
+
+**Link demo chính thức: <https://csms.anhduclee.io.vn>**
+
+| Thành phần | Địa chỉ |
+| --- | --- |
+| Giao diện web | <https://csms.anhduclee.io.vn> |
+| Swagger UI / OpenAPI | <https://csms.anhduclee.io.vn/docs> |
+| Health check | <https://csms.anhduclee.io.vn/api/health> → `{"status":"ok"}` |
+| Tài khoản admin mặc định | `admin` / `123456` (xem [`.env.example`](.env.example)) |
+
+Hệ thống đã được triển khai công khai với HTTPS; Frontend và Backend phục vụ cùng một origin qua
+Nginx reverse proxy `/api/`. Thông tin tài khoản và dữ liệu mẫu xem tại
+[`docs/demo-and-accounts.md`](docs/demo-and-accounts.md).
+
+---
+
+## Cài đặt & Chạy bằng Docker Compose (chạy cục bộ)
 
 ### Yêu cầu
 - Docker & Docker Compose v2
@@ -112,6 +129,9 @@
    - **Giao diện web (Frontend):** http://localhost:5173
    - **Backend API & Swagger UI:** http://localhost:8000/docs
    - **Health Check:** http://localhost:8000/api/health
+
+   > 💡 Nếu chỉ muốn dùng thử nhanh mà không cài đặt gì, dùng luôn bản public:
+   > **<https://csms.anhduclee.io.vn>**
 
 4. **Xem log hoặc dừng hệ thống:**
    ```bash
@@ -238,7 +258,7 @@ make clean       # dọn artefact build & volume docker
 
 ## Danh sách API Endpoints
 
-Tài liệu tương tác đầy đủ có sẵn tại `http://localhost:8000/docs` khi backend đang chạy.
+Tài liệu tương tác đầy đủ có sẵn tại **<https://csms.anhduclee.io.vn/docs>** (bản public) hoặc `http://localhost:8000/docs` khi chạy backend cục bộ.
 
 | Nhóm | Method & Path | Mô tả |
 | --- | --- | --- |

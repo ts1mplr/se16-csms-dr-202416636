@@ -2,7 +2,7 @@
 
 > Tài liệu tham chiếu đầy đủ cho REST API của hệ thống CSMS.
 >
-> **Nguồn:** danh sách endpoint được trích **trực tiếp từ `app.openapi()`** của ứng dụng đang chạy, không viết tay từ đặc tả. Tài liệu tương tác luôn có sẵn tại **`http://localhost:8000/docs`** (Swagger UI) và `http://localhost:8000/redoc`.
+> **Nguồn:** danh sách endpoint được trích **trực tiếp từ `app.openapi()`** của ứng dụng đang chạy, không viết tay từ đặc tả. Tài liệu tương tác luôn có sẵn tại **<https://csms.anhduclee.io.vn/docs>** (bản public) và `http://localhost:8000/docs` (khi chạy cục bộ).
 >
 > **Tổng số:** **26 path · 30 operation** trên 6 nhóm nghiệp vụ + 1 health check.
 
@@ -14,11 +14,15 @@
 
 | Môi trường | Base URL |
 | --- | --- |
-| Docker Compose (trực tiếp backend) | `http://localhost:8000` |
-| Qua frontend Nginx (proxy `/api/`) | `http://localhost:5173` |
+| **Public (đã triển khai)** | **`https://csms.anhduclee.io.vn`** |
+| Docker Compose (trực tiếp backend, cục bộ) | `http://localhost:8000` |
+| Qua frontend Nginx (proxy `/api/`, cục bộ) | `http://localhost:5173` |
 | Local dev (`fastapi dev`) | `http://localhost:8001` |
 
 Tất cả endpoint nghiệp vụ đều có tiền tố **`/api`**.
+
+> **Trên môi trường public:** Frontend và Backend cùng origin, Nginx proxy `/api/*` sang backend.
+> Do đó gọi `https://csms.anhduclee.io.vn/api/...` là đủ, không cần thêm cổng hay cấu hình CORS.
 
 ### 1.2 Xác thực
 
@@ -637,7 +641,7 @@ Không cần xác thực.
 Ví dụ: user đăng ký → nạp tiền → đặt chỗ 1 giờ tại trạm Hồ Tây (35.000 ₫/giờ).
 
 ```bash
-BASE=http://localhost:8000
+BASE=https://csms.anhduclee.io.vn   # hoặc http://localhost:8000 khi chạy cục bộ
 
 # 1. Đăng ký
 curl -s -X POST $BASE/api/auth/register \

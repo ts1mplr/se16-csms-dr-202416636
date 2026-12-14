@@ -10,9 +10,24 @@ Tài liệu này mô tả chi tiết **môi trường triển khai (Deploy Envir
 
 | Môi trường | Phạm vi | Cách vận hành | Trạng thái |
 | --- | --- | --- | --- |
-| **Local Docker Compose** *(môi trường bàn giao chính)* | 3 container (`db`, `backend`, `frontend`) trên Docker Desktop / Docker Engine | `docker compose up --build -d` theo [`compose.yaml`](../compose.yaml) | Đã đóng gói & kiểm chứng |
+| **Public Cloud** *(môi trường bàn giao chính)* | Server Linux công khai, domain riêng, HTTPS | <https://csms.anhduclee.io.vn> — Nginx reverse proxy `/api/` → backend, frontend SPA tĩnh | ✅ **Đã triển khai & đang phục vụ** (`/api/health` → `{"status":"ok"}`) |
+| **Local Docker Compose** *(dự phòng / phát triển)* | 3 container (`db`, `backend`, `frontend`) trên Docker Desktop / Docker Engine | `docker compose up --build -d` theo [`compose.yaml`](../compose.yaml) | Đã đóng gói & kiểm chứng |
 | **Local Dev** *(không qua container cho BE/FE)* | Chạy trực tiếp Python `fastapi dev` (`:8001`) + Vite dev server (`:5173`) | Kết hợp với PostgreSQL cục bộ hoặc container `db` | Đã cấu hình sẵn |
-| **CI/CD & Cloud Public** | Chưa triển khai cloud public hay GitHub/GitLab CI pipeline | Kiểm tra qua [`Makefile`](../Makefile) và [`scripts/build.ps1`](../scripts/build.ps1) | Ngoài phạm vi hiện tại |
+| **CI/CD** | Chưa dựng pipeline tự động (GitHub Actions / GitLab CI) | Kiểm tra thủ công qua [`Makefile`](../Makefile) và [`scripts/build.ps1`](../scripts/build.ps1) | Ngoài phạm vi hiện tại |
+
+### 1.1 Môi trường public (bàn giao)
+
+| Thành phần | Giá trị |
+| --- | --- |
+| **Domain** | `csms.anhduclee.io.vn` (HTTPS) |
+| **Frontend** | React SPA tĩnh (build `vite`), phục vụ qua Nginx |
+| **Backend** | FastAPI + Uvicorn, chạy sau Nginx reverse proxy `/api/` → `backend:8000` |
+| **Database** | PostgreSQL, volume riêng trên server, **không mở cổng ra Internet** |
+| **Kiểm chứng** | <https://csms.anhduclee.io.vn/api/health> → `{"status":"ok"}`; <https://csms.anhduclee.io.vn/api/stations> → 14 trạm / 38 trụ |
+
+> **Vì sao không cần cấu hình CORS cho môi trường public:** Frontend và Backend cùng một origin
+> (`https://csms.anhduclee.io.vn`), mọi lời gọi `/api/*` đều đi qua Nginx proxy nên là same-origin.
+> CORS chỉ cần thiết cho môi trường dev/local với cổng khác nhau.
 
 ---
 
@@ -24,7 +39,7 @@ Tài liệu này mô tả chi tiết **môi trường triển khai (Deploy Envir
 | --- | --- | --- | --- | --- |
 | **`db`** | `postgres:18-alpine` | PostgreSQL 18, kiểm tra sẵn sàng bằng `pg_isready` (`interval: 5s`, `timeout: 5s`, `retries: 12`) | `5432` *(chỉ nội bộ Docker)* | Volume `db_data:/var/lib/postgresql` |
 | **`backend`** | [`backend/Dockerfile`](../backend/Dockerfile) | Base `python:3.12-slim`, cài `curl` + thư viện trong [`requirements.txt`](../backend/requirements.txt) (`fastapi[standard]`, `sqlalchemy[asyncio]`, `asyncpg`, `pwdlib[argon2]`, `python-jose[cryptography]`), chạy `fastapi run app/main.py` | `8000:8000` | Tự tạo 6 bảng + chạy `seed_all()` khi khởi động; phụ thuộc `db` (`service_healthy`) |
-| **`frontend`** | [`frontend/app/Dockerfile`](../frontend/app/Dockerfile) | Multi-stage: `node:22-alpine` (`npm ci && npm run build`) → `nginx:alpine` dùng [`nginx.conf`](../frontend/app/nginx.conf) | `5173:80` | Phục vụ `/usr/share/nginx/html`, SPA fallback `index.html`, proxy `/api/` → `http://backend:8000` |
+| **`frontend`** | [`frontend/Dockerfile`](../frontend/Dockerfile) | Multi-stage: `node:22-alpine` (`npm ci && npm run build`) → `nginx:alpine` dùng [`nginx.conf`](../frontend/nginx.conf) | `5173:80` | Phục vụ `/usr/share/nginx/html`, SPA fallback `index.html`, proxy `/api/` → `http://backend:8000` |
 
 ### 2.2 Chính sách khởi động & chịu lỗi
 - Cả 3 service trong [`compose.yaml`](../compose.yaml) đều đặt `restart: unless-stopped`.
@@ -53,6 +68,10 @@ Tệp mẫu nằm tại [`.env.example`](../.env.example), được nạp bởi 
 | `GUEST_BLOCK_MINUTES` | *(mặc định)* | `15` | Ngưỡng chặn khách vãng lai trước lịch đặt kế tiếp (phút) |
 
 > **Lưu ý cấu hình:** Khi chạy Docker Compose, bắt buộc tạo `.env` từ `.env.example` trước (`Copy-Item .env.example .env` hoặc `cp .env.example .env`) để `db` và `backend` dùng chung thông số `POSTGRES_USER`/`POSTGRES_PASSWORD`/`DATABASE_URL`.
+>
+> **Trên môi trường public** (`csms.anhduclee.io.vn`): `CORS_ORIGINS` không cần thiết vì Frontend và
+> Backend cùng origin qua Nginx proxy. `DATABASE_URL` trỏ tới PostgreSQL trên server; `JWT_SECRET` và
+> `ADMIN_PASSWORD` **phải được đổi khỏi giá trị mặc định** trước khi công khai.
 
 ---
 

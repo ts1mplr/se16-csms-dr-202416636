@@ -65,4 +65,4 @@ Bảng dưới đây quy hoạch vị trí và phạm vi nội dung cho 6 sơ đ
 | Use Case & Edge Cases | [`AGENTS.md`](../AGENTS.md) (mục 4 và mục 5), [`frontend/app/src/App.tsx`](../frontend/app/src/App.tsx) |
 | Dữ liệu & Class/Entity | [`backend/app/models/`](../backend/app/models/), [`backend/app/schemas/__init__.py`](../backend/app/schemas/__init__.py), [`docs/backend-design.md`](./backend-design.md) |
 | Luồng xử lý & Tương tác | [`backend/app/routers/`](../backend/app/routers/), [`backend/app/services/`](../backend/app/services/), [`docs/api-reference.md`](./api-reference.md) |
-| Thành phần & Triển khai | [`compose.yaml`](../compose.yaml), [`backend/Dockerfile`](../backend/Dockerfile), [`frontend/app/Dockerfile`](../frontend/app/Dockerfile), [`frontend/app/nginx.conf`](../frontend/app/nginx.conf) |
+| Thành phần & Triển khai | [`compose.yaml`](../compose.yaml), [`backend/Dockerfile`](../backend/Dockerfile), [`frontend/Dockerfile`](../frontend/Dockerfile), [`frontend/nginx.conf`](../frontend/nginx.conf) |

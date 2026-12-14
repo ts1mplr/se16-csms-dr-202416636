@@ -4,7 +4,8 @@
 
 ## Dữ liệu và cách kiểm thử
 
-- Sử dụng giao diện http://localhost:5173 hoặc Swagger tại http://localhost:8000/docs.
+- Sử dụng giao diện **<https://csms.anhduclee.io.vn>** (bản public) hoặc Swagger tại <https://csms.anhduclee.io.vn/docs>.
+- Khi cần kiểm thử cục bộ: giao diện `http://localhost:5173`, Swagger `http://localhost:8000/docs`.
 - Chuẩn bị hai người dùng A và B, một tài khoản Admin và một cửa sổ ẩn danh để thử vai trò khách vãng lai.
 - Với các ca tính tiền dưới đây, dùng trụ thử nghiệm có giá 40.000 VND/giờ, chẳng hạn KN-01 nếu dữ liệu mẫu còn nguyên.
 - Chạy từng ca với dữ liệu độc lập. Ghi số dư ban đầu và bảo đảm trụ có trạng thái, lịch đặt và phiên sạc như cột Tiền điều kiện.

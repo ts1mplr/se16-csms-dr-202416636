@@ -167,6 +167,8 @@ Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh s
    ```powershell
    Copy-Item .env.example .env
    docker compose up --build -d
-   # Kiểm tra API Swagger tại http://localhost:8000/docs và UI tại http://localhost:5173
+   # Kiểm tra API Swagger và UI tại:
+#   - Public: https://csms.anhduclee.io.vn/docs  &  https://csms.anhduclee.io.vn
+#   - Cục bộ: http://localhost:8000/docs        &  http://localhost:5173
    cd frontend/app; npm install; npm run lint; npm run build
    ```
