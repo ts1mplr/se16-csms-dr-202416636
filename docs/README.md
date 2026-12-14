@@ -11,12 +11,13 @@ Tài liệu này tổng hợp và lập chỉ mục toàn bộ tài liệu kỹ 
 | Nhóm tài liệu | Số lượng | Đường dẫn |
 | --- | :---: | --- |
 | **Tài liệu gốc & Đặc tả hệ thống** | 2 file `.md` | `README.md`, `AGENTS.md` |
+| **Thành viên & Đóng góp** | 1 file `.md` | `docs/contributions.md` |
 | **Kiến trúc, UML & Quản lý Sprint (`docs/`)** | 5 file `.md` | `docs/README.md`, `docs/sprint-backlogs.md`, `docs/uml-diagrams.md`, `docs/component-diagram.md`, `docs/backend-design.md` |
 | **API & Giao tiếp hệ thống** | 1 file `.md` + Swagger UI | `docs/api-reference.md`, <https://csms.anhduclee.io.vn/docs> *(bản public)* |
 | **Design Patterns (`docs/`)** | 4 file `.md` | `docs/design-patterns.md`, `docs/design-pattern-singleton.md`, `docs/design-pattern-strategy.md`, `docs/design-patterns-fastapi.md` |
 | **Kiểm thử (`docs/` & `tests/`)** | 4 file `.md` + 2 script `.py` | `docs/test-overview.md`, `docs/test-scenario.md`, `docs/test-execution-report.md`, `tests/README.md`, `tests/smoke/test_csms_e2e.py`, `backend/tests/` |
 | **Build, Triển khai & Demo (`docs/` & gốc)** | 2 file `.md` + 4 file cấu hình/script | `docs/build.md`, `docs/demo-and-accounts.md`, `compose.yaml`, `.env.example`, `Makefile`, `scripts/build.ps1` |
-| **Tổng cộng** | **18 file `.md`** *(+ file cấu hình/script/test)* | Phủ đầy đủ BE, FE, DB, UML, Test, Build và Demo |
+| **Tổng cộng** | **19 file `.md`** *(+ file cấu hình/script/test)* | Phủ đầy đủ BE, FE, DB, UML, Test, Build và Demo |
 
 ---
 
@@ -27,6 +28,7 @@ Tài liệu này tổng hợp và lập chỉ mục toàn bộ tài liệu kỹ 
 | Tài liệu | Đường dẫn | Nội dung tóm tắt |
 | --- | --- | --- |
 | **README chính của dự án** | [`README.md`](../README.md) | Giới thiệu tính năng CSMS, tech stack, cấu trúc thư mục, hướng dẫn chạy Docker/local, biến môi trường, schema 6 bảng và bảng danh sách endpoint tóm tắt. |
+| **Thành viên, vai trò & Đóng góp** | [`docs/contributions.md`](./contributions.md) | 8 thành viên, vai trò (Lê Anh Đức — **Trưởng nhóm kiêm DevOps**), phân công đầu việc theo checklist, thống kê commit thực tế từ Git và tài khoản demo. |
 | **Đặc tả kiến trúc & Use Case** | [`AGENTS.md`](../AGENTS.md) | Tài liệu đặc tả gốc: 6 bảng PostgreSQL, công thức tính phí VND, 9 Use Case (`UC-01`..`UC-09`), 8 trường hợp biên (`EB-01`..`EB-08`) và yêu cầu giao diện Frontend. |
 
 ### 2.2 Quản lý Sprint, Kiến trúc & Sơ đồ UML

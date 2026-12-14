@@ -216,6 +216,7 @@ make clean       # dọn artefact build & volume docker
 | [`docs/test-scenario.md`](docs/test-scenario.md) | 3 kịch bản kiểm thử End-to-End |
 | [`docs/design-pattern-singleton.md`](docs/design-pattern-singleton.md) | Design pattern Singleton và cách áp dụng trong CSMS |
 | [`docs/design-patterns-fastapi.md`](docs/design-patterns-fastapi.md) | **Ghi chú Spring Boot → FastAPI:** vì sao không dùng Repository/Observer kiểu Spring, bảng ánh xạ khái niệm |
+| [`docs/contributions.md`](docs/contributions.md) | Thành viên, vai trò (Lê Anh Đức — Trưởng nhóm kiêm DevOps), phân công đầu việc và đóng góp theo commit |
 | [`docs/build.md`](docs/build.md) | Hướng dẫn build & kiểm tra chi tiết |
 
 ---
