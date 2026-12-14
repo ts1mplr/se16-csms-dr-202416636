@@ -1,3 +1,5 @@
+"""Tính phí sạc (hàm thuần, không I/O) — thuận lợi cho unit test."""
+
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -24,3 +26,6 @@ def ensure_utc(value: datetime) -> datetime:
     if value.tzinfo is None:
         return value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc)
+
+
+__all__ = ["CENT", "compute_amount", "ensure_utc", "money"]

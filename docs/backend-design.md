@@ -31,31 +31,39 @@ graph TD
 
 | Tầng | Trách nhiệm | **Không** được làm |
 | --- | --- | --- |
-| **Router** | Định nghĩa endpoint, chọn schema vào/ra, gọi service | Chứa quy tắc nghiệp vụ phức tạp |
+| **Router** | Định nghĩa endpoint, chọn schema vào/ra, gọi service | Chứa quy tắc nghiệp vụ phức tạp; gọi `select()`/`db.execute()` |
 | **Dependency** | Xác thực, phân quyền, cung cấp `AsyncSession` | Truy vấn nghiệp vụ |
-| **Service** | Toàn bộ quy tắc nghiệp vụ, tính tiền, transaction | Phụ thuộc vào HTTP (trừ `HTTPException` để báo lỗi) |
-| **Model** | Ánh xạ ORM, ràng buộc dữ liệu | Logic nghiệp vụ |
+| **Service** | Toàn bộ quy tắc nghiệp vụ, tính tiền, transaction | Phụ thuộc vào HTTP (trừ `HTTPException` để báo lỗi); gọi `select()` |
+| **Query (`db/queries/`)** | Câu truy vấn SQLAlchemy theo bảng | Quyết định commit/rollback; chứa quy tắc nghiệp vụ |
+| **Model** | Ánh xạ ORM, ràng buộc dữ liệu | Logic nghiệp vụ, truy vấn |
 
 > **Lý do tách Service:** service được dùng chung cho **cả** router và ticker. Nhờ vậy UC-07 (ticker ngắt phiên) dùng lại **đúng** logic `settle_session` của UC-06, đảm bảo không lệch công thức tiền giữa hai luồng.
+>
+> **Lý do tách Query:** đây là kiến trúc **FastAPI/SQLAlchemy thuần** — hàm async nhận `AsyncSession`, không dùng Repository Pattern kiểu Spring (`JpaRepository` + `@Component` bean). Bảng ánh xạ đầy đủ Spring Boot → FastAPI: [`docs/design-patterns-fastapi.md`](./design-patterns-fastapi.md).
 
 ### 1.2 Danh sách module
 
 | File | Trách nhiệm |
 | --- | --- |
 | `main.py` | Khởi tạo FastAPI, lifespan (tạo bảng, seed, chạy ticker), mount router |
-| `config.py` | `Settings` (pydantic-settings), Singleton qua `@lru_cache` |
-| `database.py` | `Base`, `engine`, `AsyncSessionLocal`, `get_db()`, `create_all()` |
-| `deps.py` | `get_optional_user`, `get_current_user`, `get_current_admin` |
+| `core/config.py` | `Settings` (pydantic-settings), Singleton qua `@lru_cache` |
+| `db/session.py` | `Base`, `engine`, `AsyncSessionLocal`, `get_db()`, `create_all()` |
+| `db/transaction.py` | `transaction(db)` — commit/rollback thay `@Transactional` |
+| `db/queries/{users,stations,chargers,reservations,sessions,payments}.py` | Hàm truy vấn dữ liệu theo bảng (thay `app/repositories/`) |
+| `deps.py` | Alias `DbSession`, `OptionalUser`, `CurrentUser`, `CurrentAdmin` |
 | `security.py` | Argon2 hash, JWT encode/decode, HMAC guest token |
 | `seed.py` | Seed idempotent: admin + 14 trạm + 36 trụ |
 | `routers/*.py` | 6 nhóm endpoint |
 | `schemas/__init__.py` | Toàn bộ Pydantic v2 request/response model |
 | `services/pricing.py` | **Nguồn sự thật duy nhất** cho công thức tiền |
-| `services/lookups.py` | Truy vấn dùng chung (tìm reservation, phiên, giá) |
+| `services/refund.py` | Strategy Pattern cho chính sách hoàn cọc (100%/50%/0%) |
+| `services/station_service.py` | Read model trạm/trụ (dùng chung router công khai & admin) |
 | `services/session_service.py` | Bắt đầu/kết thúc phiên, `settle_session` |
 | `services/reservation_service.py` | Tạo/huỷ lịch đặt, hoàn cọc |
 | `services/charger_service.py` | Đồng bộ trạng thái trụ, set offline/available |
 | `services/ticker.py` | Tác vụ nền định kỳ |
+
+> `app/config.py` và `app/database.py` vẫn tồn tại như **shim tương thích** (re-export từ `core/config.py` và `db/session.py`).
 
 ---
 
@@ -302,7 +310,7 @@ def verify_guest_token(session_id, start_time, token) -> bool:
 | **EB-01** Khách sát giờ đặt | `session_service.start_session` | `guest_block_minutes` |
 | **EB-02** Khách vào sớm rồi bị ngắt | `ticker.auto_stop_for_next_reservation` | — |
 | **EB-03** Chủ lịch không đến | `ticker.forfeit_no_show` | `refund_amount = 0` |
-| **EB-04** Chủ lịch tới muộn | `lookups.get_reservation_in_window` | Chấp nhận `NOW()` trong `[start, end)` |
+| **EB-04** Chủ lịch tới muộn | `queries.reservations.get_reservation_in_window` | Chấp nhận `NOW()` trong `[start, end)` |
 | **EB-05** Kết thúc sớm | `session_service.settle_session` | Hoàn `deposit − actual_paid` |
 | **EB-06** Sạc quá giờ có lượt sau | `settle_session` + ticker | Chỉ ngắt tại `next_res.start_time` |
 | **EB-07** Race condition | `with_for_update=True` | Chỉ một request thắng |

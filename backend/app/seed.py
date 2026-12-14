@@ -1,9 +1,10 @@
+"""Khởi tạo dữ liệu mẫu (seed) idempotent khi backend khởi động."""
+
 from decimal import Decimal
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from .config import settings
-from .repositories import ChargerRepository, StationRepository, UserRepository
+from .core.config import settings
+from .db import queries, transaction
+from .models import Charger, Station
 from .security import hash_password
 
 SEED_STATIONS = (
@@ -131,41 +132,48 @@ def _seed_accounts() -> tuple[dict, ...]:
     )
 
 
-async def seed_all(db: AsyncSession) -> None:
+async def seed_all(db) -> None:
     """Seed idempotent: chạy lại nhiều lần không nhân đôi dữ liệu."""
-    user_repo = UserRepository(db)
-    station_repo = StationRepository(db)
-    charger_repo = ChargerRepository(db)
-
     seen_usernames: set[str] = set()
-    for account in _seed_accounts():
-        username = account["username"]
-        if username in seen_usernames:
-            continue
-        seen_usernames.add(username)
-        if not await user_repo.exists_by_username(username):
-            user_repo.create(
-                username=username,
-                password_hash=hash_password(account["password"]),
-                is_admin=account["is_admin"],
-                balance=account["balance"],
+
+    async with transaction(db):
+        for account in _seed_accounts():
+            username = account["username"]
+            if username in seen_usernames:
+                continue
+            seen_usernames.add(username)
+            if not await queries.users.username_exists(db, username):
+                await queries.users.create_user(
+                    db,
+                    username=username,
+                    password_hash=hash_password(account["password"]),
+                    is_admin=account["is_admin"],
+                    balance=account["balance"],
+                )
+        await db.flush()
+
+        for spec in SEED_STATIONS:
+            station: Station | None = await queries.stations.get_station_by_address(
+                db, spec["address"]
             )
-    await user_repo.flush()
+            if station is None:
+                station = await queries.stations.create_station(
+                    db,
+                    address=spec["address"],
+                    lat=spec["lat"],
+                    lon=spec["lon"],
+                    price_per_hour=spec["price_per_hour"],
+                )
+                await db.flush()
 
-    for spec in SEED_STATIONS:
-        station = await station_repo.get_by_address(spec["address"])
-        if station is None:
-            station = station_repo.create(
-                address=spec["address"],
-                lat=spec["lat"],
-                lon=spec["lon"],
-                price_per_hour=spec["price_per_hour"],
+            existing_codes = await queries.chargers.list_charger_codes_by_station(
+                db, station.id
             )
-            await station_repo.flush()
+            for code in spec["chargers"]:
+                if code not in existing_codes:
+                    await queries.chargers.create_charger(
+                        db, station_id=station.id, code=code, status="available"
+                    )
 
-        existing_codes = await charger_repo.list_codes_by_station(station.id)
-        for code in spec["chargers"]:
-            if code not in existing_codes:
-                charger_repo.create(station_id=station.id, code=code, status="available")
 
-    await db.commit()
+__all__ = ["SEED_STATIONS", "seed_all"]

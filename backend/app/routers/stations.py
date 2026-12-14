@@ -1,118 +1,15 @@
-from datetime import datetime
-import unicodedata
+"""Router công khai: bản đồ trạm sạc và tìm kiếm theo địa chỉ (UC-02)."""
+
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, HTTPException, Query, status
 
-from ..database import get_db
-from ..deps import utcnow
-from ..models import Charger, ChargingSession, Reservation, Station
-from ..repositories import (
-    ChargerRepository,
-    ReservationRepository,
-    SessionRepository,
-    StationRepository,
-)
-from ..schemas import (
-    ActiveSessionBrief,
-    ChargerOut,
-    ReservationBrief,
-    StationDetailOut,
-    StationOut,
-)
+from ..db import queries
+from ..deps import DbSession
+from ..schemas import StationDetailOut, StationOut
+from ..services import station_service
 
 router = APIRouter(prefix="/api/stations", tags=["stations"])
-
-DbSession = Annotated[AsyncSession, Depends(get_db)]
-
-
-def station_to_out(station: Station, chargers: list[Charger]) -> StationOut:
-    return StationOut(
-        id=station.id,
-        address=station.address,
-        lat=float(station.lat),
-        lon=float(station.lon),
-        price_per_hour=float(station.price_per_hour),
-        charger_count=len(chargers),
-        available_count=sum(1 for c in chargers if c.status == "available"),
-        charging_count=sum(1 for c in chargers if c.status == "charging"),
-    )
-
-
-def charger_to_out(
-    charger: Charger,
-    active_session: ChargingSession | None,
-    reservations: list[Reservation],
-    now: datetime,
-) -> ChargerOut:
-    reserved_now = any(r.start_time <= now < r.end_time for r in reservations)
-    upcoming = next((r for r in reservations if r.start_time > now), None)
-    return ChargerOut(
-        id=charger.id,
-        code=charger.code,
-        status=charger.status,
-        is_charging=active_session is not None,
-        reserved_now=reserved_now,
-        next_reservation=(
-            ReservationBrief(
-                id=upcoming.id, start_time=upcoming.start_time, end_time=upcoming.end_time
-            )
-            if upcoming is not None
-            else None
-        ),
-        reservations=[
-            ReservationBrief(id=r.id, start_time=r.start_time, end_time=r.end_time)
-            for r in reservations
-        ],
-        active_session=(
-            ActiveSessionBrief(
-                id=active_session.id,
-                start_time=active_session.start_time,
-                is_guest=active_session.user_id is None,
-            )
-            if active_session is not None
-            else None
-        ),
-    )
-
-
-async def build_station_detail(db: AsyncSession, station: Station) -> StationDetailOut:
-    now = utcnow()
-    chargers = await ChargerRepository(db).list_by_station(station.id)
-    charger_ids = [c.id for c in chargers]
-
-    active_map: dict[int, ChargingSession] = {}
-    reservations_map: dict[int, list[Reservation]] = {}
-
-    if charger_ids:
-        active_sessions = await SessionRepository(db).list_active_by_chargers(charger_ids)
-        active_map = {s.charger_id: s for s in active_sessions}
-
-        reservations = await ReservationRepository(db).list_active_for_chargers(
-            charger_ids, now
-        )
-        for reservation in reservations:
-            reservations_map.setdefault(reservation.charger_id, []).append(reservation)
-
-    return StationDetailOut(
-        station=station_to_out(station, chargers),
-        chargers=[
-            charger_to_out(
-                charger,
-                active_map.get(charger.id),
-                reservations_map.get(charger.id, []),
-                now,
-            )
-            for charger in chargers
-        ],
-    )
-
-
-def normalize_vi(text: str) -> str:
-    decomposed = unicodedata.normalize("NFD", text.lower())
-    without_marks = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-    return without_marks.replace("đ", "d")
 
 
 @router.get("", response_model=list[StationOut])
@@ -120,26 +17,12 @@ async def list_stations(
     db: DbSession,
     q: Annotated[str | None, Query(max_length=255)] = None,
 ) -> list[StationOut]:
-    stations = await StationRepository(db).list_all_ordered()
-    if q and q.strip():
-        needle = normalize_vi(q.strip())
-        stations = [s for s in stations if needle in normalize_vi(s.address)]
-    if not stations:
-        return []
-
-    chargers = await ChargerRepository(db).list_by_station_ids(
-        [station.id for station in stations]
-    )
-    by_station: dict[int, list[Charger]] = {}
-    for charger in chargers:
-        by_station.setdefault(charger.station_id, []).append(charger)
-
-    return [station_to_out(station, by_station.get(station.id, [])) for station in stations]
+    return await station_service.list_station_outputs(db, q)
 
 
 @router.get("/{station_id}", response_model=StationDetailOut)
 async def station_detail(station_id: int, db: DbSession) -> StationDetailOut:
-    station = await StationRepository(db).get_by_id(station_id)
+    station = await queries.stations.get_station(db, station_id)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
-    return await build_station_detail(db, station)
+    return await station_service.build_station_detail(db, station)

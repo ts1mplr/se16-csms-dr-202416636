@@ -3,7 +3,7 @@ from decimal import Decimal
 from sqlalchemy import BigInteger, Boolean, CheckConstraint, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ..database import Base
+from ..db.session import Base
 
 
 class User(Base):

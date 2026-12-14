@@ -1,1 +1,5 @@
-"""Ứng dụng quản lý trạm sạc xe điện (giả lập)."""
+"""CSMS backend — FastAPI application package."""
+
+__all__ = ["__version__"]
+
+__version__ = "1.0.0"

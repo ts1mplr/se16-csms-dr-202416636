@@ -9,7 +9,7 @@
 | Mã sơ đồ | Tên luồng nghiệp vụ | Use Case / Edge Case | Thành phần tham gia chính |
 | --- | --- | --- | --- |
 | **SD-01** | Đăng ký, Đăng nhập (JWT) & Nạp tiền ví | `UC-01` | `LoginPage`/`TopUpDialog` → `auth.py`, `wallet.py` → `security.py` → PostgreSQL |
-| **SD-02** | Xem bản đồ & Tìm kiếm trạm sạc | `UC-02` | `MapPage`/`StationMap` → `stations.py` → `lookups.py` → PostgreSQL |
+| **SD-02** | Xem bản đồ & Tìm kiếm trạm sạc | `UC-02` | `MapPage`/`StationMap` → `stations.py` → `station_service.list_station_outputs` → `db/queries/*` → PostgreSQL |
 | **SD-03** | Đặt trước khung giờ & Trừ tiền cọc | `UC-03`, `EB-07` | `ReservationDialog` → `reservations.py` → `reservation_service.py` → `pricing.py` |
 | **SD-04** | Hủy lịch đặt trước & Hoàn cọc (100% / 50%) | `UC-04` | `ProfilePage` → `reservations.py` → `reservation_service.py` → PostgreSQL |
 | **SD-05** | Bắt đầu phiên sạc (User App & Khách vãng lai) | `UC-05`, `EB-01`, `EB-04` | `ChargerCard` → `sessions.py` → `session_service.py` → `security.py` |

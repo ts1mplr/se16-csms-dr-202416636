@@ -1,7 +1,7 @@
 from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ..database import Base
+from ..db.session import Base
 
 
 class Charger(Base):

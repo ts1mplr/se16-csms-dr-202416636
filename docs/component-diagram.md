@@ -30,7 +30,7 @@ graph TB
         direction TB
         ROUTERS["Routers Layer<br/>auth · wallet · stations<br/>reservations · sessions · admin"]
         DEPS["Dependency Layer<br/>get_optional_user · get_current_user<br/>get_current_admin"]
-        SERVICES["Service Layer<br/>reservation_service · session_service<br/>charger_service · lookups · pricing"]
+        SERVICES["Service Layer<br/>reservation_service · session_service<br/>charger_service · station_service<br/>pricing · refund"]
         TICKER["Ticker (background task)<br/>auto_stop_for_next_reservation<br/>auto_stop_expired_sessions<br/>forfeit_no_show"]
         MODELS["Model Layer (SQLAlchemy)<br/>User · Station · Charger<br/>Reservation · ChargingSession · Payment"]
         SECURITY["Security<br/>Argon2 · JWT · HMAC guest token"]
@@ -438,7 +438,7 @@ sequenceDiagram
 | `services/session_service.py` | UC-05, UC-06, UC-08 | `backend/app/services/session_service.py` |
 | `services/ticker.py` | UC-07, EB-02, EB-03, EB-06 | `backend/app/services/ticker.py` |
 | `services/charger_service.py` | UC-09, EB-08 | `backend/app/services/charger_service.py` |
-| `services/lookups.py` | UC-05, UC-06 | `backend/app/services/lookups.py` |
+| `db/queries/reservations.py` | UC-05, UC-06 | `backend/app/db/queries/reservations.py` |
 | `services/pricing.py` | Tất cả (công thức tiền) | `backend/app/services/pricing.py` |
 | `security.py` | UC-01, UC-05 | `backend/app/security.py` |
 | `deps.py` | Phân quyền toàn hệ thống | `backend/app/deps.py` |

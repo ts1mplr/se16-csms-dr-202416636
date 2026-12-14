@@ -24,8 +24,11 @@ Hệ thống mô phỏng ứng dụng quản lý trạm sạc xe điện dạng 
 │   ├── pyproject.toml / requirements.txt
 │   └── app/
 │       ├── main.py
-│       ├── config.py
-│       ├── database.py
+│       ├── core/config.py          # Settings (Singleton cấp process)
+│       ├── db/
+│       │   ├── session.py          # Base, engine, AsyncSessionLocal, get_db
+│       │   ├── transaction.py      # transaction(db) thay @Transactional
+│       │   └── queries/            # Hàm truy vấn theo bảng (thay Repository Pattern)
 │       ├── seed.py
 │       ├── models/
 │       ├── schemas/
@@ -40,6 +43,12 @@ Hệ thống mô phỏng ứng dụng quản lý trạm sạc xe điện dạng 
         ├── services/
         └── types/
 ```
+
+> **Quy ước kiến trúc (quan trọng):** CSMS dùng **FastAPI + SQLAlchemy thuần**, KHÔNG dùng Repository
+> Pattern kiểu Spring (`JpaRepository`, `BaseRepository`, `@Component` bean). Mọi truy vấn nằm trong
+> `app/db/queries/`; giao dịch quản lý bằng `async with transaction(db)`; nghiệp vụ ở `app/services/`.
+> Ràng buộc này được kiểm tra tự động bởi `backend/tests/test_architecture.py`. Giải thích đầy đủ và bảng
+> ánh xạ Spring Boot → FastAPI: [`docs/design-patterns-fastapi.md`](docs/design-patterns-fastapi.md).
 
 ---
 

@@ -106,7 +106,7 @@ graph TB
 
 ### 4.2 Singleton #1 — Cấu hình ứng dụng (`Settings`)
 
-**Vị trí:** [`backend/app/config.py`](../backend/app/config.py)
+**Vị trí:** [`backend/app/core/config.py`](../backend/app/core/config.py)
 
 ```python
 from functools import lru_cache
@@ -151,7 +151,7 @@ settings = get_settings()                     # ← Điểm truy cập toàn c�
 
 ### 4.3 Singleton #2 — Engine kết nối Database
 
-**Vị trí:** [`backend/app/database.py`](../backend/app/database.py)
+**Vị trí:** [`backend/app/db/session.py`](../backend/app/db/session.py)
 
 ```python
 engine = create_async_engine(settings.database_url, echo=False, pool_pre_ping=True)

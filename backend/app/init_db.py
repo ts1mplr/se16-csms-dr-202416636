@@ -7,7 +7,8 @@ Chạy từ thư mục ``backend/``:
 import asyncio
 import logging
 
-from .database import AsyncSessionLocal, create_all, engine
+from .db import AsyncSessionLocal, engine
+from .db.session import create_all
 from .seed import seed_all
 
 logging.basicConfig(

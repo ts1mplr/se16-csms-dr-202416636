@@ -87,7 +87,7 @@ erDiagram
 
 ## 3. Lưu ý về quan hệ logic `reservations` ↔ `sessions`
 
-Theo thiết kế tối giản 6 bảng trong [AGENTS.md](../AGENTS.md), bảng `sessions` **không chứa cột khóa ngoại `reservation_id`**. Thay vào đó, mối liên kết giữa phiên sạc và lượt đặt trước được suy luận động ở tầng service ([lookups.py](../backend/app/services/lookups.py) — hàm `find_session_reservation`) theo các điều kiện:
+Theo thiết kế tối giản 6 bảng trong [AGENTS.md](../AGENTS.md), bảng `sessions` **không chứa cột khóa ngoại `reservation_id`**. Thay vào đó, mối liên kết giữa phiên sạc và lượt đặt trước được suy luận động ở tầng service ([reservations.py](../backend/app/db/queries/reservations.py) — hàm `find_for_session`, gọi qua `session_service.find_own_reservation`) theo các điều kiện:
 
 1. `sessions.user_id IS NOT NULL` (không áp dụng cho khách vãng lai).
 2. `reservations.charger_id = sessions.charger_id` và `reservations.user_id = sessions.user_id`.

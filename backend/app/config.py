@@ -1,35 +1,8 @@
-from functools import lru_cache
+"""Cấu hình ứng dụng — giữ đường dẫn cũ ``app.config`` cho tương thích.
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+Cài đặt thực tế nằm ở :mod:`app.core.config`.
+"""
 
+from .core.config import Settings, get_settings, settings
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
-
-    database_url: str = "postgresql+asyncpg://csms:csms@localhost:5433/csms"
-    jwt_secret: str = "dev-secret-doi-khi-chay-that"
-    jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 720
-    tick_interval_seconds: int = 5
-    cors_origins: str = "http://localhost:5174,http://localhost:5173"
-    admin_username: str = "admin"
-    admin_password: str = "admin123"
-    demo_username: str = "user"
-    demo_password: str = "123456"
-
-    # Quy tắc nghiệp vụ có thể tinh chỉnh qua biến môi trường
-    min_reservation_minutes: int = 15
-    max_reservation_hours: int = 24
-    guest_block_minutes: int = 15
-
-    @property
-    def cors_origin_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
-
-
-@lru_cache
-def get_settings() -> Settings:
-    return Settings()
-
-
-settings = get_settings()
+__all__ = ["Settings", "get_settings", "settings"]

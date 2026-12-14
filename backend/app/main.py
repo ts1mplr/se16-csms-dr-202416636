@@ -5,8 +5,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .config import settings
-from .database import AsyncSessionLocal, create_all, engine
+from .core.config import settings
+from .db import AsyncSessionLocal, engine
+from .db.session import create_all
 from .routers import admin, auth, reservations, sessions, stations, wallet
 from .seed import seed_all
 from .services.ticker import ticker_loop

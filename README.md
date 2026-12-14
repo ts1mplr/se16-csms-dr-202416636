@@ -51,8 +51,13 @@
 │   ├── Dockerfile
 │   ├── requirements.txt
 │   └── app/
-│       ├── config.py                # Đọc biến môi trường & cấu hình nghiệp vụ
-│       ├── database.py              # Kết nối AsyncEngine & tạo bảng SQLAlchemy
+│       ├── core/
+│       │   └── config.py            # Đọc biến môi trường & cấu hình nghiệp vụ (Singleton)
+│       ├── db/
+│       │   ├── session.py           # Base, AsyncEngine, AsyncSessionLocal, get_db, create_all
+│       │   ├── transaction.py       # transaction(db) — commit/rollback thay @Transactional
+│       │   └── queries/             # Hàm truy vấn theo bảng: users, stations, chargers,
+│       │                            #   reservations, sessions, payments
 │       ├── deps.py                  # Dependency xác thực JWT / khách vãng lai / admin
 │       ├── main.py                  # Khởi tạo FastAPI, lifespan (create_all, seed, ticker)
 │       ├── security.py              # Hash mật khẩu Argon2, JWT, HMAC guest token
@@ -60,7 +65,7 @@
 │       ├── models/                  # 6 bảng: User, Station, Charger, Reservation, ChargingSession, Payment
 │       ├── schemas/                 # Pydantic request/response schemas
 │       ├── routers/                 # auth, wallet, stations, reservations, sessions, admin
-│       └── services/                # Logic nghiệp vụ, tính tiền, ticker chạy nền
+│       └── services/                # Logic nghiệp vụ, tính tiền, refund strategy, ticker chạy nền
 └── frontend/
     └── app/
         ├── Dockerfile               # Build Vite + phục vụ bằng Nginx
@@ -190,6 +195,7 @@ make clean       # dọn artefact build & volume docker
 | [`docs/component-diagram.md`](docs/component-diagram.md) | Component / Deployment / Sequence Diagram |
 | [`docs/test-scenario.md`](docs/test-scenario.md) | 3 kịch bản kiểm thử End-to-End |
 | [`docs/design-pattern-singleton.md`](docs/design-pattern-singleton.md) | Design pattern Singleton và cách áp dụng trong CSMS |
+| [`docs/design-patterns-fastapi.md`](docs/design-patterns-fastapi.md) | **Ghi chú Spring Boot → FastAPI:** vì sao không dùng Repository/Observer kiểu Spring, bảng ánh xạ khái niệm |
 | [`docs/build.md`](docs/build.md) | Hướng dẫn build & kiểm tra chi tiết |
 
 ---

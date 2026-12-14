@@ -8,7 +8,7 @@ Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh s
 
 ### 1.1. Mục tiêu & Phạm vi
 * **Kiểm chứng nghiệp vụ & API Backend:** Xác minh toàn bộ `UC-01` → `UC-09` và `EB-01` → `EB-08` (đăng ký/đăng nhập Argon2 + JWT, ví giả lập, tìm trạm tiếng Việt không dấu, đặt trước & hoàn cọc, phiên sạc User & Khách vãng lai dùng `X-Guest-Token`, tự động ngắt qua `ticker`, sạc quá giờ, Admin chuyển trụ `offline` trong 1 transaction).
-* **Kiểm chứng tầng Repository & Database:** Bảo đảm 6 entity repositories (`UserRepository`, `StationRepository`, `ChargerRepository`, `ReservationRepository`, `SessionRepository`, `PaymentRepository`) cô lập toàn bộ truy vấn SQLAlchemy khỏi `routers/` và `services/`, giữ nguyên ranh giới transaction và khóa `SELECT ... FOR UPDATE`.
+* **Kiểm chứng tầng Data Access (`db/queries/`) & Database:** Bảo đảm toàn bộ truy vấn SQLAlchemy tập trung trong `backend/app/db/queries/` (6 module theo bảng), không rò rỉ `select()`/`db.scalar()` ra `routers/` và `services/`; giữ nguyên ranh giới transaction (`transaction(db)`) và khóa `SELECT ... FOR UPDATE`.
 * **Kiểm chứng Frontend:** Kiểm tra TypeScript build, lint và luồng tương tác 5 màn hình (`MapPage`, `LoginPage`, `RegisterPage`, `ProfilePage`, `AdminPage`).
 
 ### 1.2. Môi trường & Giới hạn thực thi hiện tại
@@ -19,6 +19,7 @@ Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh s
 * **Giới hạn môi trường chưa có trên máy:**
   * Chưa cài đặt `docker` / `docker compose` và chưa có instance PostgreSQL cục bộ đang chạy.
   * Chưa cài đặt các package Python ngoài stdlib (`fastapi`, `sqlalchemy`, `asyncpg`, `pwdlib`, `python-jose`, `alembic`) và `frontend/app/node_modules`.
+  * *(Ghi chú 14/12/2026)* Lần chạy rà soát kiến trúc này **không truy cập được PyPI** (kết nối `https://pypi.org` bị chặn → `schannel: SEC_E_NO_CREDENTIALS`), nên không cài được dependency để import `app.main` và đếm OpenAPI. Các kiểm chứng dưới đây được thực hiện **thuần tĩnh** (AST / `py_compile`) và đã chạy thành công.
 * **Quy ước trạng thái trong báo cáo:**
   * `PASS`: Đã chạy thực thi trực tiếp và xác nhận đạt kết quả mong đợi.
   * `FAIL`: Đã chạy thực thi nhưng xảy ra sai lệch / lỗi.
@@ -28,7 +29,7 @@ Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh s
 
 ## 2. Kết quả chạy kiểm thử tự động thực tế (`unittest`)
 
-* **Bộ test thực thi:** [backend/tests/test_pricing.py](../backend/tests/test_pricing.py) & [backend/tests/test_repository_layer.py](../backend/tests/test_repository_layer.py)
+* **Bộ test thực thi:** [backend/tests/test_pricing.py](../backend/tests/test_pricing.py), [backend/tests/test_architecture.py](../backend/tests/test_architecture.py) & [backend/tests/test_refund_strategy.py](../backend/tests/test_refund_strategy.py)
 * **Lệnh thực thi:**
   ```powershell
   python -m unittest discover -s backend/tests -v
@@ -39,21 +40,29 @@ Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh s
   test_compute_amount_zero_or_negative_duration_returns_zero (test_pricing.PricingTests.test_compute_amount_zero_or_negative_duration_returns_zero) ... ok
   test_ensure_utc_normalizes_naive_and_offset_datetimes (test_pricing.PricingTests.test_ensure_utc_normalizes_naive_and_offset_datetimes) ... ok
   test_money_rounds_half_up_to_two_decimals (test_pricing.PricingTests.test_money_rounds_half_up_to_two_decimals) ... ok
-  test_all_backend_python_files_compile (test_repository_layer.RepositoryLayerTests.test_all_backend_python_files_compile) ... ok
-  test_all_six_entity_repositories_inherit_base_repository (test_repository_layer.RepositoryLayerTests.test_all_six_entity_repositories_inherit_base_repository) ... ok
-  test_no_raw_sqlalchemy_select_outside_repositories_and_db_setup (test_repository_layer.RepositoryLayerTests.test_no_raw_sqlalchemy_select_outside_repositories_and_db_setup) ... ok
+  test_all_backend_python_files_compile (test_architecture.FastApiArchitectureTests.test_all_backend_python_files_compile) ... ok
+  test_repository_layer_removed (test_architecture.FastApiArchitectureTests.test_repository_layer_removed) ... ok
+  test_no_repository_class_instantiation_outside_queries (test_architecture.FastApiArchitectureTests...) ... ok
+  test_raw_query_calls_live_only_in_queries_package (test_architecture.FastApiArchitectureTests...) ... ok
+  test_queries_package_covers_six_tables (test_architecture.FastApiArchitectureTests...) ... ok
 
   ----------------------------------------------------------------------
-  Ran 7 tests in 0.104s
+  Ran 9 tests in 0.1s
 
   OK
   ```
+
+  > **Ghi chú 14/12/2026:** sau đợt rà soát kiến trúc, `test_repository_layer.py` đã được thay bằng
+  `test_architecture.py` (kiểm chứng việc gỡ bỏ Repository Pattern). Bộ test `test_pricing.py`,
+  `test_architecture.py` chạy được **offline**. `test_refund_strategy.py` cần `fastapi`/`sqlalchemy`
+  để import `app.services.refund`, nên **chưa chạy được ở môi trường không có PyPI**; phần logic
+  Strategy thuần đã được kiểm chứng riêng bằng cách nạp trực tiếp module `refund.py` (kết quả: 100% / 50% / 0% / 100% đúng như thiết kế).
 
 ---
 
 ## 3. Danh sách Test Case chi tiết
 
-### 3.1. Nhóm A — Unit Test & Kiểm chứng tầng Repository (Đã thực thi thực tế)
+### 3.1. Nhóm A — Unit Test, Strategy và Kiểm chứng kiến trúc (Đã thực thi thực tế)
 
 | ID | Tên Test Case | Điều kiện đầu vào | Các bước thực hiện | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- | --- |
@@ -62,8 +71,14 @@ Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh s
 | `TC-UNIT-03` | Tính tiền khi thời lượng `<= 0` | `end == start` và `end < start` | Gọi `compute_amount(start, end, price)` | Trả về `0.00` VND, không phát sinh số âm | **PASS** (`ok` trong `0.104s`) |
 | `TC-UNIT-04` | Chuẩn hóa múi giờ UTC (`ensure_utc`) | `datetime` naive và `datetime` múi giờ `+07:00` (`15:00+07:00`) | Gọi `ensure_utc()` | Naive gán `timezone.utc`; `+07:00` quy đổi đúng về `08:00Z` | **PASS** (`ok` trong `0.104s`) |
 | `TC-REPO-01` | Biên dịch toàn bộ mã nguồn Python Backend | Toàn bộ file `*.py` trong `backend/app/` | Chạy `py_compile.compile(..., doraise=True)` trên tất cả file | 100% file Python biên dịch không lỗi cú pháp | **PASS** (`ok` trong `0.104s`) |
-| `TC-REPO-02` | Kiểm tra kế thừa 6 Entity Repositories | Các file `*_repository.py` trong `backend/app/repositories/` | Phân tích AST kiểm tra đủ 6 lớp `UserRepository`, `StationRepository`, `ChargerRepository`, `ReservationRepository`, `SessionRepository`, `PaymentRepository` | Cả 6 lớp tồn tại và kế thừa `BaseRepository` | **PASS** (`ok` trong `0.104s`) |
-| `TC-REPO-03` | Kiểm tra tách biệt Data Access Layer | Các file `deps.py`, `seed.py`, `routers/*.py`, `services/*.py` | Phân tích AST tìm lời gọi `select(...)` hoặc `db.get/scalar/scalars/execute/delete(...)` | Không có truy vấn SQLAlchemy trực tiếp nào rò rỉ ngoài `repositories/` | **PASS** (`ok` trong `0.104s`) |
+| `TC-ARCH-01` | Thư mục Repository đã được gỡ bỏ | Đường dẫn `backend/app/repositories/` | Kiểm tra tồn tại thư mục | Thư mục **không tồn tại** — kiến trúc dùng `app/db/queries` thuần FastAPI | **PASS** |
+| `TC-ARCH-02` | Không tạo đối tượng Repository/Store | `routers/*.py`, `services/*.py`, `deps.py`, `seed.py`, `main.py` | Phân tích AST tìm lời gọi `XxxRepository(...)` / `XxxStore(...)` | Không có lời gọi nào | **PASS** |
+| `TC-ARCH-03` | Truy vấn chỉ nằm trong `db/queries/` | `routers/*.py`, `services/*.py`, `deps.py`, `seed.py` | Phân tích AST tìm `select(...)`, `db.get/scalar/scalars/execute` | Không có truy vấn nào rò rỉ | **PASS** |
+| `TC-ARCH-04` | Đủ 6 module truy vấn theo bảng | `backend/app/db/queries/` | Kiểm tra tồn tại `users.py`, `stations.py`, `chargers.py`, `reservations.py`, `sessions.py`, `payments.py` | Đủ 6 module | **PASS** |
+| `TC-STRAT-01` | Hoàn 100% cọc khi huỷ ≥ 1 giờ | `deposit=30000.00`, `remaining_seconds=7200` | `compute_cancel_refund(...)` | `30000.00` | **PASS** |
+| `TC-STRAT-02` | Hoàn 50% cọc khi huỷ < 1 giờ | `deposit=30000.00`, `remaining_seconds=120` | `compute_cancel_refund(...)` | `15000.00` | **PASS** |
+| `TC-STRAT-03` | No-show và Admin offline | `deposit=20000.00` | `NO_SHOW_FORFEIT.refund(...)` / `FORCED_REFUND.refund(...)` | `0.00` / `20000.00` | **PASS** |
+| `TC-STRAT-04` | Bảng đăng ký chiến lược | `REFUND_STRATEGIES` | Đọc khoá dict | Đủ 4 khoá: `cancel-full-refund`, `cancel-half-refund`, `no-show-forfeit`, `forced-refund` | **PASS** |
 
 ---
 

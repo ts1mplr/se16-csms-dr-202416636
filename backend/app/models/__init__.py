@@ -1,3 +1,9 @@
+"""SQLAlchemy ORM models cho 6 bảng CSMS.
+
+Models thuần quan hệ (không ActiveRecord): chỉ mô tả bảng/cột, không chứa logic
+truy vấn hay khởi tạo thực thể phức tạp. Mọi truy vấn nằm ở ``app.db.queries``.
+"""
+
 from .charger import Charger
 from .payment import Payment
 from .reservation import Reservation

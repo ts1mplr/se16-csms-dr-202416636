@@ -10,7 +10,7 @@ Hệ thống hỗ trợ 3 phương thức khởi tạo cơ sở dữ liệu Post
 
 | Thành phần | Vị trí | Mục đích |
 | --- | --- | --- |
-| **Auto-init khi chạy app** | [main.py](../backend/app/main.py), [database.py](../backend/app/database.py) | Khi `backend` khởi động trong `compose.yaml`, hàm `_init_database()` tự động tạo bảng (`Base.metadata.create_all`) và gọi `seed_all()` (idempotent). |
+| **Auto-init khi chạy app** | [main.py](../backend/app/main.py), [db/session.py](../backend/app/db/session.py) | Khi `backend` khởi động trong `compose.yaml`, hàm `_init_database()` tự động tạo bảng (`Base.metadata.create_all`) và gọi `seed_all()` (idempotent). |
 | **Alembic Migration** | [alembic.ini](../backend/alembic.ini), [alembic/env.py](../backend/alembic/env.py), [0001_initial_schema.py](../backend/alembic/versions/0001_initial_schema.py) | Quản lý phiên bản schema chính thức cho PostgreSQL qua `asyncpg` (tạo 6 bảng, PK/FK, `ck_users_balance_integer`, `uq_charger_station_code`, `UNIQUE(session_id)` và 3 index). |
 | **SQL DDL thuần** | [init.sql](../backend/db/init.sql) | Script SQL chuẩn PostgreSQL (`CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`) để khởi tạo trực tiếp bằng `psql` hoặc đối chiếu schema. |
 | **CLI Seed & Init** | [init_db.py](../backend/app/init_db.py), [seed.py](../backend/app/seed.py) | Chạy độc lập `python -m app.init_db` để tạo bảng và seed tài khoản + trạm sạc mà không cần khởi động server web. |

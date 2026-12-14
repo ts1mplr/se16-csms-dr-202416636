@@ -1,23 +1,18 @@
-from typing import Annotated
+"""Router đặt trước khung giờ: tạo, xem và huỷ lịch (UC-03, UC-04)."""
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter
 
-from ..database import get_db
-from ..deps import get_current_user
-from ..models import Reservation, User
-from ..repositories import ChargerRepository, ReservationRepository
+from ..db import queries
+from ..deps import CurrentUser, DbSession
+from ..models import Reservation
 from ..schemas import ReservationCreateIn, ReservationOut
 from ..services import reservation_service
 
 router = APIRouter(prefix="/api/reservations", tags=["reservations"])
 
-DbSession = Annotated[AsyncSession, Depends(get_db)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
-
-async def _to_out(db: AsyncSession, reservation: Reservation) -> ReservationOut:
-    info = await ChargerRepository(db).get_charger_and_station_info(reservation.charger_id)
+async def _to_out(db: DbSession, reservation: Reservation) -> ReservationOut:
+    info = await queries.chargers.get_charger_with_station(db, reservation.charger_id)
     return ReservationOut.model_validate(reservation).model_copy(
         update={
             "charger_code": info[0] if info else None,
@@ -41,8 +36,12 @@ async def create_reservation(
 
 
 @router.get("/me", response_model=list[ReservationOut])
-async def my_reservations(db: DbSession, current_user: CurrentUser) -> list[ReservationOut]:
-    rows = await ReservationRepository(db).list_by_user_with_details(current_user.id)
+async def my_reservations(
+    db: DbSession, current_user: CurrentUser
+) -> list[ReservationOut]:
+    rows = await queries.reservations.list_user_reservations_with_details(
+        db, current_user.id
+    )
     return [
         ReservationOut.model_validate(reservation).model_copy(
             update={"charger_code": code, "station_address": address}

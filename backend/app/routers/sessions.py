@@ -1,24 +1,20 @@
+"""Router phiên sạc thời gian thực: bắt đầu, kết thúc, tra cứu (UC-05..UC-08)."""
+
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Header, HTTPException, Query, status
 
-from ..database import get_db
-from ..deps import get_current_user, get_optional_user
-from ..models import ChargingSession, User
-from ..repositories import ChargerRepository, SessionRepository
+from ..db import queries
+from ..deps import CurrentUser, DbSession, OptionalUser
+from ..models import ChargingSession
 from ..schemas import SessionOut, SessionStartIn
-from ..services import lookups, session_service
+from ..services import session_service
 
 router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
-DbSession = Annotated[AsyncSession, Depends(get_db)]
-OptionalUser = Annotated[User | None, Depends(get_optional_user)]
-CurrentUser = Annotated[User, Depends(get_current_user)]
 
-
-async def _to_out(db: AsyncSession, session: ChargingSession) -> SessionOut:
-    info = await ChargerRepository(db).get_charger_and_station_info(session.charger_id)
+async def _to_out(db: DbSession, session: ChargingSession) -> SessionOut:
+    info = await queries.chargers.get_charger_with_station(db, session.charger_id)
     return SessionOut.model_validate(session).model_copy(
         update={
             "charger_code": info[0] if info else None,
@@ -57,7 +53,7 @@ async def active_session(
     db: DbSession,
     charger_id: Annotated[int, Query(gt=0)],
 ) -> SessionOut | None:
-    session = await lookups.get_charging_session(db, charger_id)
+    session = await queries.sessions.get_active_by_charger(db, charger_id)
     if session is None:
         return None
     return await _to_out(db, session)
@@ -65,7 +61,7 @@ async def active_session(
 
 @router.get("/me", response_model=list[SessionOut])
 async def my_sessions(db: DbSession, current_user: CurrentUser) -> list[SessionOut]:
-    rows = await SessionRepository(db).list_by_user_with_details(current_user.id)
+    rows = await queries.sessions.list_user_sessions_with_details(db, current_user.id)
     return [
         SessionOut.model_validate(session).model_copy(
             update={
@@ -81,7 +77,7 @@ async def my_sessions(db: DbSession, current_user: CurrentUser) -> list[SessionO
 
 @router.get("/{session_id}", response_model=SessionOut)
 async def session_detail(session_id: int, db: DbSession) -> SessionOut:
-    session = await SessionRepository(db).get_by_id(session_id)
+    session = await queries.sessions.get_session(db, session_id)
     if session is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy phiên sạc.")
     return await _to_out(db, session)

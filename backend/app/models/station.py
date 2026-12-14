@@ -3,7 +3,7 @@ from decimal import Decimal
 from sqlalchemy import BigInteger, Index, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ..database import Base
+from ..db.session import Base
 
 
 class Station(Base):

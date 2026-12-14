@@ -4,7 +4,7 @@ from decimal import Decimal
 from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Numeric, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ..database import Base
+from ..db.session import Base
 
 
 class ChargingSession(Base):

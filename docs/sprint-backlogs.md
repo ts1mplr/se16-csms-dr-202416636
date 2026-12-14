@@ -96,7 +96,7 @@ Sau Sprint 2, toàn bộ vòng đời phiên sạc — kể cả các tình hu�
 | --- | --- | --- | --- | --- | --- | --- |
 | S2-01 | Bắt đầu phiên sạc cho **User app**: chặn trụ `offline`, chặn trụ đang có phiên khác, yêu cầu số dư đủ cho 1 giờ nếu không có lịch đặt | UC-05 | 3 | P0 | [x] | `backend/app/services/session_service.py` |
 | S2-02 | Bắt đầu phiên sạc cho **Khách vãng lai**: cấp `guest_token` HMAC-SHA256 stateless, chặn khi còn **< 15 phút** tới lượt đặt kế tiếp | UC-05, EB-01 | 5 | P0 | [x] | `backend/app/services/session_service.py`, `backend/app/security.py` |
-| S2-03 | Ưu tiên chủ lịch đặt trong khung giờ giữ chỗ: chỉ `user_id == res.user_id` được bắt đầu, chặn mọi người khác kể cả khách vãng lai | UC-05 | 3 | P0 | [x] | `backend/app/services/lookups.py` |
+| S2-03 | Ưu tiên chủ lịch đặt trong khung giờ giữ chỗ: chỉ `user_id == res.user_id` được bắt đầu, chặn mọi người khác kể cả khách vãng lai | UC-05 | 3 | P0 | [x] | `backend/app/services/session_service.py` + `backend/app/db/queries/reservations.py` |
 | S2-04 | Kết thúc phiên sạc chủ động + tính tiền theo giờ `ROUND((end-start)/3600 × price, 2)` + ghi bản ghi `payment` | UC-06 | 3 | P0 | [x] | `backend/app/services/session_service.py`, `backend/app/services/pricing.py` |
 | S2-05 | Đối soát cọc khi kết thúc sớm: `actual_paid = MIN(total, deposit)`, hoàn phần dư, đóng reservation, **mở trụ ngay lập tức** | UC-06, EB-05 | 5 | P0 | [x] | `backend/app/services/session_service.py` |
 | S2-06 | Xử lý sạc **quá giờ đặt**: tiếp tục sạc qua `end_time`, trừ thêm `extra_amount = MAX(0, total − deposit)` khi kết thúc | UC-08, EB-06 | 5 | P0 | [x] | `backend/app/services/session_service.py` |

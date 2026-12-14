@@ -9,7 +9,7 @@ Tài liệu này mô tả chi tiết thiết kế cơ sở dữ liệu quan hệ
 | Thuộc tính | Giá trị / Quy ước |
 | --- | --- |
 | **Hệ quản trị CSDL** | PostgreSQL (`postgres:18-alpine` theo [compose.yaml](../compose.yaml)) |
-| **ORM & Driver** | SQLAlchemy 2.x (`asyncio`) + `asyncpg` ([database.py](../backend/app/database.py)) |
+| **ORM & Driver** | SQLAlchemy 2.x (`asyncio`) + `asyncpg` ([db/session.py](../backend/app/db/session.py)) |
 | **Số lượng bảng** | 6 bảng tối giản: `users`, `stations`, `chargers`, `reservations`, `sessions`, `payment` |
 | **Khóa chính (PK)** | `BIGINT` / `BIGSERIAL` tự tăng (`autoincrement=True`) |
 | **Thời gian** | `TIMESTAMPTZ` (`DateTime(timezone=True)`), chuẩn hoá về UTC ở tầng service |
@@ -134,7 +134,7 @@ Lưu trữ thông tin phiên sạc thực tế cho cả User App (`user_id NOT N
   * `FOREIGN KEY (charger_id) REFERENCES chargers(id)`
   * `INDEX idx_sessions_charger_status ON sessions (charger_id, status)` — tối ưu tìm phiên đang `'charging'` trên một trụ.
 * **Thiết kế tối giản không thêm cột:**
-  * Không lưu `reservation_id` trực tiếp trên `sessions`; khi chốt phiên, hệ thống suy luận lượt đặt tương ứng qua `lookups.find_session_reservation()` dựa trên `(charger_id, user_id, status = 'booked', start_time/end_time)`.
+  * Không lưu `reservation_id` trực tiếp trên `sessions`; khi chốt phiên, hệ thống suy luận lượt đặt tương ứng qua `queries.reservations.find_for_session()` (gọi trong `session_service.find_own_reservation()`) dựa trên `(charger_id, user_id, status = 'booked', start_time/end_time)`.
   * Không lưu `guest_token` trong DB; token khách vãng lai là chữ ký HMAC-SHA256 stateless sinh từ `session.id` và `session.start_time`.
 
 ---

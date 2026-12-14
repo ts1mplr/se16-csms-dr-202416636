@@ -8,9 +8,9 @@
 
 | STT | Hạng mục kỹ thuật | Số lượng thực tế trong repo | Thành phần / Đường dẫn chính | Tài liệu chi tiết |
 | :---: | --- | --- | --- | --- |
-| 1 | **Xây dựng Backend API** | **30 endpoints** trên **6 routers** + `health`, **7 service modules** | `backend/app/routers/`, `backend/app/services/`, `backend/app/main.py` | [`docs/api-reference.md`](./api-reference.md), [`docs/backend-design.md`](./backend-design.md) |
+| 1 | **Xây dựng Backend API** | **30 endpoints** trên **6 routers** + `health`, **8 service modules** + **6 module truy vấn** (`db/queries/`) | `backend/app/routers/`, `backend/app/services/`, `backend/app/db/queries/`, `backend/app/main.py` | [`docs/api-reference.md`](./api-reference.md), [`docs/backend-design.md`](./backend-design.md) |
 | 2 | **Xây dựng Giao diện UI** | **5 pages**, **6 components**, **1 context**, **1 hook**, **5 routes** | `frontend/app/src/pages/`, `frontend/app/src/components/`, `frontend/app/src/App.tsx` | [`frontend/app/src/App.tsx`](../frontend/app/src/App.tsx) |
-| 3 | **Thiết kế Cơ sở dữ liệu** | **6 bảng** PostgreSQL, **3 index**, **1 unique constraint**, seed **14 trạm** | `backend/app/models/*.py`, `backend/app/database.py`, `backend/app/seed.py` | [`AGENTS.md`](../AGENTS.md) |
+| 3 | **Thiết kế Cơ sở dữ liệu** | **6 bảng** PostgreSQL, **3 index**, **1 unique constraint**, seed **14 trạm** | `backend/app/models/*.py`, `backend/app/db/session.py`, `backend/app/seed.py` | [`AGENTS.md`](../AGENTS.md) |
 | 4 | **Viết Tài liệu kỹ thuật** | **16 file `.md`** *(trên nhánh `main`)* + tài liệu bổ sung trên các nhánh MR | `README.md`, `AGENTS.md`, `docs/*.md`, `tests/README.md` | [`docs/README.md`](./README.md) |
 | 5 | **Kiểm thử & Đóng gói** | **1 bộ test tự động** (`7` ca `pytest`), **3 kịch bản E2E**, **Docker Compose** (3 service) | `tests/smoke/test_csms_e2e.py`, `compose.yaml`, `Makefile`, `scripts/build.ps1` | [`docs/test-overview.md`](./test-overview.md), [`docs/build.md`](./build.md) |
 

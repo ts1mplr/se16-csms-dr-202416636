@@ -24,7 +24,7 @@ flowchart LR
     subgraph Backend["Backend (backend/app)"]
         API --> Auth["deps.py + security.py (JWT / HMAC X-Guest-Token)"]
         API --> Routers["6 Routers (auth, wallet, stations, reservations, sessions, admin)"]
-        Routers --> Services["Services (reservation, session, charger, pricing, lookups)"]
+        Routers --> Services["Services (reservation, session, charger, station, pricing, refund)"]
         Ticker["Background Ticker (mỗi 5 giây)"] --> Services
     end
 
