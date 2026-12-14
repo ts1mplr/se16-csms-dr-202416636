@@ -9,7 +9,7 @@ variables:
   FRONTEND_IMAGE: anhduclee/csms-frontend
   VPS_USER: admin
   VPS_HOST: 13.250.125.121
-  DEPLOY_PATH: opt/csms
+  DEPLOY_PATH: /opt/csms
 
 build-backend:
   stage: build
