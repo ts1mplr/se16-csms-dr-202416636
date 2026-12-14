@@ -9,6 +9,7 @@ Tài liệu này cung cấp địa chỉ truy cập bản demo (**đã triển k
 ### 1.1 Môi trường public (Internet) — **đã triển khai**
 
 - **Link demo chính thức:** **<https://csms.anhduclee.io.vn>**
+- **Mã nguồn:** **<https://gitlab.com/anhduclee/csms>**
 - Frontend (React SPA, Nginx) và Backend (FastAPI) phục vụ **cùng một origin**; Nginx reverse proxy
   đường dẫn `/api/` sang backend nên trình duyệt gọi `/api/*` trực tiếp, không cần cấu hình CORS riêng.
 - Chứng chỉ HTTPS đã bật — toàn bộ truy cập qua `https://`.
@@ -82,9 +83,14 @@ Khi backend khởi động, hàm `seed_all` trong [`backend/app/seed.py`](../bac
 
 | Vai trò | Tên đăng nhập | Mật khẩu | Số dư ban đầu | Cách sử dụng / Phạm vi truy cập |
 | --- | --- | --- | --- | --- |
-| **Admin** *(seed tự động)* | `admin` | `123456` | `5.000.000 ₫` | Cấu hình bởi `ADMIN_USERNAME` / `ADMIN_PASSWORD` trong [`.env.example`](../.env.example). Truy cập `/admin` để xem tổng quan, thêm/sửa/xóa trạm & trụ, chuyển trụ sang `offline`/`available`. *(Lưu ý: nếu chạy không có `.env`, fallback trong `config.py` là `admin` / `admin123`.)* |
-| **User thường** *(tự đăng ký)* | Tự chọn (`>= 3` ký tự) | Tự chọn (`>= 6` ký tự) | `0 ₫` | `seed.py` không tạo sẵn user thường. Đăng ký tại <https://csms.anhduclee.io.vn/register> hoặc `POST /api/auth/register`, sau đó vào `/profile` nạp ví giả lập (tối đa `100.000.000 ₫`/lần) để đặt trước và sạc xe. |
+| **Admin** *(seed tự động)* | `admin` | `123456` | `5.000.000 ₫` | Cấu hình bởi `ADMIN_USERNAME` / `ADMIN_PASSWORD` trong [`.env.example`](../.env.example). Truy cập `/admin` để xem tổng quan, thêm/sửa/xóa trạm & trụ, chuyển trụ sang `offline`/`available`. *(Lưu ý: nếu chạy không có `.env`, fallback trong `core/config.py` là `admin` / `admin123`.)* |
+| **User demo** *(seed tự động)* | `user` | `123456` | `1.000.000 ₫` | Cấu hình bởi `DEMO_USERNAME` / `DEMO_PASSWORD`. Dùng để demo nhanh luồng đặt trước, sạc và thanh toán mà không cần đăng ký. |
+| **User phụ** *(seed tự động)* | `user2` | `123456` | `500.000 ₫` | Do `seed.py` tạo thêm, dùng chung `DEMO_PASSWORD`. Phục vụ kiểm thử nhiều tài khoản (đặt nối tiếp, tranh chấp khung giờ, ticker). |
+| **User thường** *(tự đăng ký)* | Tự chọn (`>= 3` ký tự) | Tự chọn (`>= 6` ký tự) | `0 ₫` | Đăng ký tại <https://csms.anhduclee.io.vn/register> hoặc `POST /api/auth/register`, sau đó vào `/profile` nạp ví giả lập (tối đa `100.000.000 ₫`/lần) để đặt trước và sạc xe. |
 | **Khách vãng lai (Guest)** | Không cần tài khoản | Không cần | Không dùng ví | Mở thẳng <https://csms.anhduclee.io.vn>, chọn trụ `available` và bấm sạc ngay. Hệ thống cấp `guest_token` (HMAC-SHA256) và Frontend tự lưu tạm để gửi qua header `X-Guest-Token` khi dừng phiên và thanh toán sau. |
+
+> 📋 Bảng phân quyền chi tiết theo vai trò và toàn bộ đóng góp thành viên xem tại
+> [`docs/contributions.md`](./contributions.md).
 
 ---
 

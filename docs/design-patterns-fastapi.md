@@ -12,8 +12,8 @@
 | 29 | MVC Architecture | `@RestController` → `@Service` → `@Repository` → JPA | `routers/*.py` → `services/*.py` → `db/queries/*.py` → SQLAlchemy `models/` | ✅ |
 | 30 | (Đầu mục con) Lớp truy xuất dữ liệu | 19 `JpaRepository` + JDBC store | **6 module truy vấn** trong `app/db/queries/` (users, stations, chargers, reservations, sessions, payments) + `transaction.py` (Unit of Work) | ⚠️ **Đổi hình thức** — xem mục 4 |
 | 31 | Strategy | `interface XStrategy` + `List<XStrategy>` được Spring inject | `typing.Protocol` + dict `REFUND_STRATEGIES` chọn theo điều kiện (`services/refund.py`) | ✅ |
-| 32 | Observer | `ApplicationEventPublisher` + `@EventListener` (Spring) | **Không áp dụng** — dùng transaction đồng bộ + `ticker` chạy nền bằng `asyncio` | ❌ **Không dùng** — xem mục 5 |
-| 44 | Backend API endpoint | Controller SpringMVC | 29 endpoint FastAPI (`@router.get/post/...`) | ✅ |
+| 32 | Observer | `ApplicationEventPublisher` + `@EventListener` (Spring) | **Không hiện thực** — dùng transaction đồng bộ + `ticker` chạy nền bằng `asyncio` | ❌ **Không dùng** — xem mục 5 |
+| 44 | Backend API endpoint | Controller SpringMVC | **30** operation (29 `@router.*` + 1 `health`) trên **6** router | ✅ |
 
 ---
 
@@ -115,15 +115,30 @@ Kiểm chứng: `backend/tests/test_architecture.py`.
 
 ## 5. Observer: vì sao CSMS KHÔNG dùng
 
-Excel mẫu dòng 32 kỳ vọng `ApplicationEventPublisher` / `@EventListener`. CSMS **cố ý không áp dụng** vì lý do nghiệp vụ, không phải vì thiếu sót:
+> **Trạng thái trong checklist: dòng 32 — C = 1, D = 0 (chưa đạt 100%).**
+> Đây là mục **duy nhất** trong nhóm Design Pattern không đạt, và là **chủ đích thiết kế**,
+> không phải thiếu sót.
+
+Excel mẫu dòng 32 kỳ vọng `ApplicationEventPublisher` / `@EventListener`. CSMS **cố ý không áp dụng** vì lý do nghiệp vụ:
 
 1. **Tính nguyên tử là yêu cầu bắt buộc.** Mọi thao tác tiền bạc của một phiên sạc (trừ cọc → hoàn tiền → ghi `payment` → đóng `reservation` → đổi `charger.status`) **phải thành công hoặc rollback toàn bộ**. Trong Spring, `@EventListener` mặc định chạy **sau khi transaction đã commit** (hoặc phải cấu hình `@TransactionalEventListener(phase = BEFORE_COMMIT)`) — dễ gây lệch trạng thái nếu listener lỗi.
-2. **Không có nghiệp vụ nào thực sự "bất đồng bộ".** Không có email thật, không có message broker; mọi side-effect phải đồng bộ.
+2. **Không có nghiệp vụ nào thực sự "bất đồng bộ".** Hệ thống giả lập không có email thật, không có message broker; mọi side-effect phải đồng bộ.
 3. **Thay bằng 2 cơ chế phù hợp hơn:**
    - **Đồng bộ trong transaction:** `settle_session()` và `set_offline()` gọi trực tiếp trong `async with transaction(db)`.
    - **Tác vụ theo mốc thời gian:** `services/ticker.py` chạy mỗi 5 giây trong `lifespan` (tương đương `@Scheduled(fixedRate=5000)` của Spring) để xử lý UC-07, EB-02, EB-03.
 
-Nếu giảng viên yêu cầu **bắt buộc** có Observer, có thể thêm một `asyncio.Queue` + `task` nền cho các side-effect **không thuộc transaction** (ví dụ: ghi audit log không ảnh hưởng kết quả nghiệp vụ). Tuy nhiên CSMS hiện tại không cần và việc thêm vào sẽ làm tăng rủi ro nhất quán dữ liệu.
+**Ánh xạ thay thế (mapping khi bảo vệ):**
+
+| Spring Boot | CSMS (FastAPI) | Hiện thực |
+| --- | --- | --- |
+| `ApplicationEventPublisher` + `@EventListener` | *(không có)* | — |
+| `@TransactionalEventListener` (đồng bộ trước commit) | `async with transaction(db)` | [`db/transaction.py`](../backend/app/db/transaction.py) |
+| `@Scheduled(fixedRate = 5000)` | `ticker_loop` trong `lifespan` | [`services/ticker.py`](../backend/app/services/ticker.py) |
+| `TaskExecutor` / `@Async` | `asyncio.create_task` | [`main.py`](../backend/app/main.py) |
+
+Nếu **bắt buộc** phải có Observer, hướng bổ sung tối thiểu mà không phá ACID: thêm `EventBus`
+`asyncio` + observer **chỉ ghi log** (không ghi DB), phát event **sau khi commit** tại tầng router.
+CSMS hiện chưa cần vì không có hành vi nào thật sự tách rời transaction.
 
 ---
 
