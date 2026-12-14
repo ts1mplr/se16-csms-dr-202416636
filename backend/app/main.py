@@ -59,6 +59,14 @@ app = FastAPI(
     title="CSMS – Hệ thống quản lý trạm sạc xe điện (giả lập)",
     version="1.0.0",
     lifespan=lifespan,
+    # Đưa tài liệu vào dưới tiền tố /api/* để Nginx trong container frontend
+    # proxy được toàn bộ (mặc định /docs + /openapi.json nằm ngoài /api/).
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
+    # Tắt redirect thêm/bớt dấu "/": Starlette dựng URL tuyệt đối từ header Host,
+    # mà phía sau Cloudflare Tunnel header này là 127.0.0.1 -> trả Location sai.
+    redirect_slashes=False,
 )
 
 app.add_middleware(
