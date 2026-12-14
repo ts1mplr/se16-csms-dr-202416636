@@ -33,6 +33,12 @@ Cả hai nhóm kiểm thử tự động dùng chung một tệp Python. Khi t�
 | TC-ADM-01 | Phân quyền, bảo trì trụ, hoàn cọc, mở lại trụ và kiểm tra điều kiện xóa | 17 | Đạt |
 | **Tổng** | **7 ca kiểm thử** | **67** | **7/7 đạt** |
 
+> **⚠️ Hiệu chỉnh 14/12/2026:** bảng trên là bản ghi lịch sử tại commit `1ceb648`. File
+> `tests/smoke/test_csms_e2e.py` hiện có **8 hàm test** — `test_station_and_chargers` chưa được tính vào
+> bảng. Tổng `assert` thực tế theo AST hiện là **69** (với `test_station_and_chargers` có 2 assert).
+> Ngoài ra `backend/tests/` có thêm **16 ca** (`test_pricing.py` 4, `test_architecture.py` 7,
+> `test_refund_strategy.py` 5) chạy độc lập với PostgreSQL.
+
 Số 67 là số câu lệnh trong phần thân bảy hàm kiểm thử. Ba câu lệnh khác dùng để kiểm tra dữ liệu chuẩn bị trong các fixture. Hàm `test_station_and_chargers` có khai báo `@pytest.fixture` và tạo trạm cùng các trụ dùng chung, nên được tính vào phần chuẩn bị dữ liệu.
 
 ## 3. Kịch bản thủ công và phần cần kiểm tra thêm

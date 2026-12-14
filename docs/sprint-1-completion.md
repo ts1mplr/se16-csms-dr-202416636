@@ -21,5 +21,5 @@ Sprint 1 xây dựng nền tảng dữ liệu, tài khoản và ví giả lập,
 ## Đối chiếu khi nghiệm thu
 
 - Tra cứu mã nguồn và các task liên quan trong [bảng truy vết theo PBI](pbi-completion.md).
-- PBI-002: backlog ghi 36 trụ, còn [dữ liệu kiểm thử](test-data.md) ghi nhận 14 trạm và 38 trụ. Cần thống nhất số trụ dùng để nghiệm thu.
+- PBI-002: **đã thống nhất 38 trụ** — khớp `backend/app/seed.py` và [dữ liệu kiểm thử](test-data.md) (số 36 trụ trong backlog cũ là lỗi thời).
 - PBI-009: nhánh hoàn 50% khi hủy còn dưới một giờ chưa được chạy trong đợt kiểm thử được ghi tại [báo cáo thực thi](test-execution-report.md), ca TC-RES-02.

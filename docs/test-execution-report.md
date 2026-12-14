@@ -53,6 +53,11 @@ DATABASE_URL="postgresql+asyncpg://csms:csms@localhost:5433/csms" ADMIN_PASSWORD
 
 Kết quả từ terminal: **`7 passed in 4.93s`**.
 
+> **⚠️ Hiệu chỉnh 14/12/2026:** lần chạy trên ghi nhận **7 ca tại commit `1ceb648`**. File hiện tại
+> `tests/smoke/test_csms_e2e.py` đã có **8 hàm test** (`test_station_and_chargers` được thêm sau, và
+> `test_admin_offline_refund_and_delete_guards` chưa được đưa vào bảng dưới). Cần chạy lại `pytest` trên
+> máy có PostgreSQL rồi cập nhật đúng con số. Số `assert` thực tế của 8 hàm là **69** (không phải 67).
+
 | Mã ca kiểm thử | Tên hàm trong `test_csms_e2e.py` | Các điều kiện đã kiểm chứng | Kết quả |
 | --- | --- | --- | :---: |
 | **TC-UNIT-01** | `test_pricing_money_and_compute_amount` | Tính tiền 1h (`35000.00`), 30p (`17500.00`), 20p (`11666.67`), `end <= start` trả `0.00`, `money("123.455")` làm tròn `123.46`, `ensure_utc` gắn múi giờ UTC | **PASS** |

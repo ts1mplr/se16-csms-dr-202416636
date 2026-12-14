@@ -10,7 +10,7 @@
 | :---: | --- | --- | --- | :---: |
 | 28 | Singleton (`@Service` + IoC, 67 bean) | Spring IoC container tạo 1 instance mỗi `@Component` | Module Python nạp một lần: `settings`, `engine`, `AsyncSessionLocal` + `lru_cache` cho `get_settings` | ✅ |
 | 29 | MVC Architecture | `@RestController` → `@Service` → `@Repository` → JPA | `routers/*.py` → `services/*.py` → `db/queries/*.py` → SQLAlchemy `models/` | ✅ |
-| 30 | (Đầu mục con) Lớp truy xuất dữ liệu | 19 `JpaRepository` + JDBC store | **7 module hàm trong `app/db/queries/`** (users, stations, chargers, reservations, sessions, payments, + `transaction`) | ⚠️ **Đổi hình thức** — xem mục 4 |
+| 30 | (Đầu mục con) Lớp truy xuất dữ liệu | 19 `JpaRepository` + JDBC store | **6 module truy vấn** trong `app/db/queries/` (users, stations, chargers, reservations, sessions, payments) + `transaction.py` (Unit of Work) | ⚠️ **Đổi hình thức** — xem mục 4 |
 | 31 | Strategy | `interface XStrategy` + `List<XStrategy>` được Spring inject | `typing.Protocol` + dict `REFUND_STRATEGIES` chọn theo điều kiện (`services/refund.py`) | ✅ |
 | 32 | Observer | `ApplicationEventPublisher` + `@EventListener` (Spring) | **Không áp dụng** — dùng transaction đồng bộ + `ticker` chạy nền bằng `asyncio` | ❌ **Không dùng** — xem mục 5 |
 | 44 | Backend API endpoint | Controller SpringMVC | 29 endpoint FastAPI (`@router.get/post/...`) | ✅ |
@@ -39,7 +39,7 @@ AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 **Vì sao đạt tinh thần Singleton dù không có `getInstance()`:** cơ chế `sys.modules` của Python đảm bảo mỗi module chỉ được thực thi đúng một lần; `lru_cache` bảo đảm `get_settings()` trả về cùng một thực thể. Trong FastAPI, `Depends(get_settings)` là điểm tiêm (injection) tương đương `@Autowired`, đồng thời cho phép ghi đè khi test.
 
-> **Ghi chú cho người chấm:** Excel đếm "67 bean Spring" — con số này **không có tương đương 1-1** ở FastAPI. Đếm đúng phải là: 1 `settings` + 1 `engine` + 1 `AsyncSessionLocal` + 6 model + 6 router + 7 module truy vấn + 9 module service.
+> **Ghi chú cho người chấm:** Excel đếm "67 bean Spring" — con số này **không có tương đương 1-1** ở FastAPI. Đếm đúng phải là: 1 `settings` + 1 `engine` + 1 `AsyncSessionLocal` + 6 model + 6 router + 6 module truy vấn + 7 module service (charger, pricing, refund, reservation, session, station, ticker).
 
 ---
 

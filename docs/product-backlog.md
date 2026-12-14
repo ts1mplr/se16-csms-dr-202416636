@@ -8,7 +8,7 @@
 
 | Mã Epic | Tên Epic | Mô tả giá trị nghiệp vụ | Số PBI | Tổng SP | Trạng thái |
 | --- | --- | --- | :---: | :---: | --- |
-| **EP-01** | Nền tảng dữ liệu & Xác thực | Schema PostgreSQL 6 bảng, seed 14 trạm/36 trụ, đăng ký/đăng nhập Argon2 + JWT, phân quyền 3 vai trò | 4 | 18 | ✅ Hoàn thành |
+| **EP-01** | Nền tảng dữ liệu & Xác thực | Schema PostgreSQL 6 bảng, seed 14 trạm/38 trụ, đăng ký/đăng nhập Argon2 + JWT, phân quyền 3 vai trò | 4 | 18 | ✅ Hoàn thành |
 | **EP-02** | Bản đồ & Tìm kiếm trạm sạc | Bản đồ Leaflet, tìm kiếm địa chỉ tiếng Việt không dấu, xem chi tiết trụ & lịch đặt | 2 | 10 | ✅ Hoàn thành |
 | **EP-03** | Ví giả lập & Đặt trước chỗ | Nạp tiền VND, đặt khung giờ kèm tính/trừ cọc, hủy lịch hoàn cọc 100% / 50% | 3 | 12 | ✅ Hoàn thành |
 | **EP-04** | Phiên sạc thời gian thực & Ticker | Sạc User App & Khách vãng lai (`X-Guest-Token`), kết thúc sớm, quá giờ, ticker 5s tự ngắt & thu cọc no-show | 5 | 36 | ✅ Hoàn thành |
@@ -24,7 +24,7 @@
 | ID | Tên PBI | User Story tóm tắt | Tiêu chí chấp nhận (Acceptance Criteria) | Ưu tiên | SP | Sprint | Trạng thái |
 | --- | --- | --- | --- | :---: | :---: | :---: | --- |
 | **PBI-001** | Thiết kế CSDL PostgreSQL 6 bảng | Là hệ thống, cần lưu trữ người dùng, trạm, trụ, đặt chỗ, phiên sạc, thanh toán với `TIMESTAMPTZ` (UTC) và tiền `VND` | Tạo đủ 6 bảng (`users`, `stations`, `chargers`, `reservations`, `sessions`, `payment`), 3 index và ràng buộc `uq_charger_station_code`; retry kết nối DB 10×2s | `P0` | 7 | Sprint 1 | ✅ Done |
-| **PBI-002** | Seed dữ liệu khởi tạo idempotent | Là người vận hành, cần dữ liệu mẫu sẵn có ngay khi khởi động | Khởi tạo idempotent tài khoản `admin` (`is_admin=True`, số dư `5.000.000 ₫`) và 14 trạm sạc Hà Nội (36 trụ `available`) | `P0` | 3 | Sprint 1 | ✅ Done |
+| **PBI-002** | Seed dữ liệu khởi tạo idempotent | Là người vận hành, cần dữ liệu mẫu sẵn có ngay khi khởi động | Khởi tạo idempotent tài khoản `admin` (`is_admin=True`, số dư `5.000.000 ₫`) và 14 trạm sạc Hà Nội (38 trụ `available`) | `P0` | 3 | Sprint 1 | ✅ Done |
 | **PBI-003** | Đăng ký, Đăng nhập & Đổi mật khẩu (`UC-01`) | Là User, tôi muốn đăng ký/đăng nhập để quản lý ví và đặt chỗ | Hash mật khẩu bằng `pwdlib[argon2]`; phát hành JWT Bearer token; hỗ trợ `/register`, `/login`, `/me`, `/change-password` | `P0` | 6 | Sprint 1 | ✅ Done |
 | **PBI-004** | Phân quyền 3 vai trò (`Guest`, `User`, `Admin`) | Là hệ thống, cần tách biệt quyền truy cập giữa khách vãng lai, user và admin | `get_optional_user` cho khách vãng lai, `get_current_user` cho User, `get_current_admin` kiểm tra `is_admin` (trả `403` nếu không phải admin) | `P0` | 2 | Sprint 1 | ✅ Done |
 

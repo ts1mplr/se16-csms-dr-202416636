@@ -52,7 +52,7 @@ graph TD
 | `db/queries/{users,stations,chargers,reservations,sessions,payments}.py` | Hàm truy vấn dữ liệu theo bảng (thay `app/repositories/`) |
 | `deps.py` | Alias `DbSession`, `OptionalUser`, `CurrentUser`, `CurrentAdmin` |
 | `security.py` | Argon2 hash, JWT encode/decode, HMAC guest token |
-| `seed.py` | Seed idempotent: admin + 14 trạm + 36 trụ |
+| `seed.py` | Seed idempotent: admin + 14 trạm + 38 trụ |
 | `routers/*.py` | 6 nhóm endpoint |
 | `schemas/__init__.py` | Toàn bộ Pydantic v2 request/response model |
 | `services/pricing.py` | **Nguồn sự thật duy nhất** cho công thức tiền |

@@ -197,7 +197,7 @@ classDiagram
 | --- | --- |
 | Quyền người dùng | [User](../backend/app/models/user.py) lưu `is_admin`. Giá trị `true` tương ứng với `ADMIN`, `false` tương ứng với `DRIVER`. |
 | Trạm và trụ | [Station](../backend/app/models/station.py) và [Charger](../backend/app/models/charger.py) ánh xạ tới `stations` và `chargers`. Trụ lưu `available`, `charging` hoặc `offline`. Dịch vụ kiểm tra lịch `booked` đang hiệu lực để xác định quyền sử dụng trụ. |
-| Lịch và phiên | [Reservation](../backend/app/models/reservation.py) chuyển từ `booked` sang `closed`. [ChargingSession](../backend/app/models/session.py) chuyển từ `charging` sang `completed`. Phiên đang chạy có `end_time = NULL`. [Hàm tra cứu](../backend/app/services/lookups.py) tìm lịch tương ứng theo trụ, người dùng và thời gian. Phiên không lưu khóa ngoại `reservation_id`. |
+| Lịch và phiên | [Reservation](../backend/app/models/reservation.py) chuyển từ `booked` sang `closed`. [ChargingSession](../backend/app/models/session.py) chuyển từ `charging` sang `completed`. Phiên đang chạy có `end_time = NULL`. [Hàm tra cứu](../backend/app/db/queries/reservations.py) `find_for_session` tìm lịch tương ứng theo trụ, người dùng và thời gian. Phiên không lưu khóa ngoại `reservation_id`. |
 | Khách vãng lai | Phiên và thanh toán có `user_id = NULL`. [Dịch vụ phiên](../backend/app/services/session_service.py) dùng `make_guest_token` và `verify_guest_token` với ID và thời điểm bắt đầu phiên. Bảng `sessions` chưa có cột `guest_token_hash`. |
 | Sổ cái ví | [Payment](../backend/app/models/payment.py) ghi khoản thanh toán của một phiên với `session_id` duy nhất và `paid_at` có thể để trống. Tiền cọc và tiền hoàn nằm trên lịch đặt. Backend chưa có model `Transaction` để lưu toàn bộ biến động ví. |
 

@@ -56,7 +56,7 @@ Các task S2-09, S2-11 và S2-14 bổ sung đồng bộ trạng thái, kiểm so
 
 | PBI | Điểm cần xác nhận | Căn cứ |
 | --- | --- | --- |
-| PBI-002 | Backlog ghi 14 trạm và 36 trụ. Danh sách khởi tạo trong mã nguồn chứa 14 trạm và 38 trụ. Cần thống nhất số trụ dùng làm tiêu chí nghiệm thu. | [Dữ liệu mẫu](../backend/app/seed.py) |
+| PBI-002 | Đã thống nhất: 14 trạm và **38 trụ** (khớp `backend/app/seed.py` và `docs/test-data.md`). Backlog cũ ghi 36 trụ là số liệu lỗi thời. | [Dữ liệu mẫu](../backend/app/seed.py) |
 | PBI-008, PBI-009 | Kiểm tra giờ gợi ý khi đặt, ngưỡng báo trước một giờ và mức hoàn 50% khi hủy sát giờ. | TC-RES-02, [BUG-02 và BUG-03](./bug-report.md) |
 | PBI-011, PBI-014 | Xác nhận quy tắc 15 phút với khách, thời điểm nhường trụ và xử lý lịch vắng mặt. | TC-TIC-01, TC-TIC-02 trong [báo cáo thực thi](./test-execution-report.md) |
 | PBI-012 đến PBI-014 | Đối chiếu phí vượt cọc và thời điểm ngắt khi giới hạn hai giờ và lịch tiếp theo cùng đến hạn trong một chu kỳ. | TC-SES-02, [BUG-01](./bug-report.md) |

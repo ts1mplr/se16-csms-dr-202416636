@@ -1,6 +1,6 @@
 # Báo cáo Kiểm thử (Test Plan & Test Report) — Hệ thống CSMS
 
-Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh sách Test Case chi tiết** (điều kiện đầu vào, các bước thực hiện, kết quả mong đợi, kết quả thực tế) và **Kết quả kiểm chứng thực tế** cho hệ thống **CSMS**, bao phủ toàn bộ 9 Use Case (`UC-01` → `UC-09`), 8 Trường hợp biên (`EB-01` → `EB-08`) trong [AGENTS.md](../AGENTS.md), tầng Repository ([backend/app/repositories/](../backend/app/repositories/__init__.py)), API Backend và giao diện Frontend ([frontend/app/](../frontend/app/package.json)).
+Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh sách Test Case chi tiết** (điều kiện đầu vào, các bước thực hiện, kết quả mong đợi, kết quả thực tế) và **Kết quả kiểm chứng thực tế** cho hệ thống **CSMS**, bao phủ toàn bộ 9 Use Case (`UC-01` → `UC-09`), 8 Trường hợp biên (`EB-01` → `EB-08`) trong [AGENTS.md](../AGENTS.md), tầng Data Access ([backend/app/db/queries/](../backend/app/db/queries/)), API Backend và giao diện Frontend ([frontend/app/](../frontend/app/package.json)).
 
 ---
 
@@ -141,7 +141,7 @@ Tài liệu này trình bày **Kế hoạch kiểm thử (Test Plan)**, **Danh s
 
 | ID | Hạng mục | Điều kiện đầu vào | Các bước thực hiện | Kết quả mong đợi | Kết quả thực tế |
 | --- | --- | --- | --- | --- | --- |
-| `TC-DB-01` | Khởi tạo DB & Seed idempotent | PostgreSQL trống | Chạy `alembic upgrade head` (hoặc `backend/db/init.sql`), sau đó chạy `python -m app.init_db` 2 lần liên tiếp | Tạo đủ 6 bảng, 3 index; seed đúng 3 tài khoản (`admin`, `user`, `user2`) và 14 trạm / 39 trụ không bị nhân đôi ở lần chạy 2. | **NOT EXECUTED** *(Cần PostgreSQL & Alembic)* |
+| `TC-DB-01` | Khởi tạo DB & Seed idempotent | PostgreSQL trống | Chạy `alembic upgrade head` (hoặc `backend/db/init.sql`), sau đó chạy `python -m app.init_db` 2 lần liên tiếp | Tạo đủ 6 bảng, 3 index; seed đúng 3 tài khoản (`admin`, `user`, `user2`) và 14 trạm / 38 trụ không bị nhân đôi ở lần chạy 2. | **NOT EXECUTED** *(Cần PostgreSQL & Alembic)* |
 | `TC-FE-01` | Build & Lint Frontend | `frontend/app` với `node_modules` đã cài | Chạy `npm run lint` và `npm run build` trong `frontend/app/` | `oxlint` và `tsc -b && vite build` kết thúc exit code `0`. | **NOT EXECUTED** *(Chưa cài `node_modules` trên máy)* |
 
 ---

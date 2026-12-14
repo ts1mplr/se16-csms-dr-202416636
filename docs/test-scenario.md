@@ -16,7 +16,7 @@
 | **Loại kiểm thử** | End-to-End (xuyên phân hệ, qua HTTP API) |
 | **Kỹ thuật** | Kịch bản theo luồng nghiệp vụ (workflow-based) |
 | **Môi trường** | Docker Compose: PostgreSQL 18 + FastAPI + Nginx |
-| **Dữ liệu nền** | Seed idempotent: `admin`/`123456`, 14 trạm Hà Nội, 36 trụ `available` |
+| **Dữ liệu nền** | Seed idempotent: `admin`/`123456`, 14 trạm Hà Nội, 38 trụ `available` |
 | **Cấu hình mặc định** | `TICK_INTERVAL_SECONDS=5`, `MIN_RESERVATION_MINUTES=15`, `MAX_RESERVATION_HOURS=24`, `GUEST_BLOCK_MINUTES=15` |
 | **Trạng thái ban đầu** | Database sạch — nếu cần, chạy `docker compose down -v` rồi `up -d` |
 

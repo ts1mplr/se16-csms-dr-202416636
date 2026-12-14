@@ -24,7 +24,7 @@
 
 | Mã ca | Tên ca kiểm thử | Luồng tích hợp | Dữ liệu đầu vào | Kết quả mong đợi | Truy vết |
 | --- | --- | --- | --- | --- | --- |
-| **IT-01** | Startup lifespan & Seed idempotent | `main.py` → `database.py` → `seed.py` → PostgreSQL | Khởi động backend 2 lần liên tiếp | Tạo đủ 6 bảng; seed đúng 1 tài khoản `admin` và 14 trạm (36 trụ) không bị nhân đôi | `S1-02`, `S1-03` |
+| **IT-01** | Startup lifespan & Seed idempotent | `main.py` → `db/session.py` → `seed.py` → PostgreSQL | Khởi động backend 2 lần liên tiếp | Tạo đủ 6 bảng; seed đúng 1 tài khoản `admin` và 14 trạm (38 trụ) không bị nhân đôi | `S1-02`, `S1-03` |
 | **IT-02** | Đăng ký, Đăng nhập & Nạp tiền ví | `POST /api/auth/register` → `/login` → `POST /api/wallet/topup` → `GET /api/auth/me` | `username` mới, `topup = 500000` | Trả `201`/`200`, JWT hợp lệ, `users.balance` lưu PostgreSQL tăng đúng `500000.00` VND | `UC-01` |
 | **IT-03** | Tìm kiếm trạm tiếng Việt không dấu | `GET /api/stations?q=...` → `stations.py` → PostgreSQL | `q="ho tay"`, `q="HỒ TÂY"` | Cả 2 query trả về cùng trạm Hồ Tây với tọa độ `lat`, `lon` và `price_per_hour` | `UC-02` |
 | **IT-04** | Phân quyền Admin trên endpoint quản trị | `GET /api/admin/overview` với JWT User thường vs JWT Admin | User token (`is_admin=false`) và Admin token (`is_admin=true`) | User thường nhận `403 Forbidden`; Admin nhận `200 OK` kèm thống kê tổng hợp từ DB | `UC-09` |

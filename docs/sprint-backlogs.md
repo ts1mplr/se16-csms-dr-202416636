@@ -43,9 +43,9 @@ Sau Sprint 1, một người dùng thật có thể **đăng ký → nạp tiề
 
 | ID | Task | Truy vết | SP | Ưu tiên | Trạng thái | Tệp nguồn |
 | --- | --- | --- | --- | --- | --- | --- |
-| S1-01 | Thiết kế schema PostgreSQL 6 bảng (`users`, `stations`, `chargers`, `reservations`, `sessions`, `payment`), khoá ngoại, unique constraint và 3 index truy vấn chính | — | 5 | P0 | [x] | `backend/app/models/*.py`, `backend/app/database.py` |
+| S1-01 | Thiết kế schema PostgreSQL 6 bảng (`users`, `stations`, `chargers`, `reservations`, `sessions`, `payment`), khoá ngoại, unique constraint và 3 index truy vấn chính | — | 5 | P0 | [x] | `backend/app/models/*.py`, `backend/app/db/session.py` |
 | S1-02 | Tự động tạo bảng khi khởi động và retry kết nối DB (10 lần × 2 giây) cho tình huống container `db` chưa sẵn sàng | — | 2 | P0 | [x] | `backend/app/main.py` |
-| S1-03 | Viết seed **idempotent**: tài khoản `admin` và **14 trạm sạc tại Hà Nội** (36 trụ) | — | 3 | P0 | [x] | `backend/app/seed.py` |
+| S1-03 | Viết seed **idempotent**: tài khoản `admin` và **14 trạm sạc tại Hà Nội** (38 trụ) | — | 3 | P0 | [x] | `backend/app/seed.py` |
 | S1-04 | Hash mật khẩu Argon2 + phát hành JWT Bearer token | UC-01 | 3 | P0 | [x] | `backend/app/security.py` |
 | S1-05 | API đăng ký, đăng nhập, xem tài khoản hiện tại, đổi mật khẩu | UC-01 | 3 | P0 | [x] | `backend/app/routers/auth.py` |
 | S1-06 | Phân quyền theo 3 mức: ẩn danh (khách vãng lai), user đã đăng nhập, admin | UC-01, UC-09 | 2 | P0 | [x] | `backend/app/deps.py` |

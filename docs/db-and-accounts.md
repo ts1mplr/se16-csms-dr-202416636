@@ -56,7 +56,7 @@ Các tài khoản được seed **idempotent** trong [seed.py](../backend/app/se
 
 ## 3. Dữ liệu trạm sạc & trụ sạc mẫu (`stations`, `chargers`)
 
-Hàm `seed_all()` tạo sẵn **14 trạm sạc** tại Hà Nội với tổng cộng **39 trụ sạc** đều ở trạng thái khởi tạo `'available'`:
+Hàm `seed_all()` tạo sẵn **14 trạm sạc** tại Hà Nội với tổng cộng **38 trụ sạc** đều ở trạng thái khởi tạo `'available'`:
 
 | STT | Địa chỉ trạm (`stations.address`) | Tọa độ (`lat`, `lon`) | Đơn giá (`VND/giờ`) | Mã trụ (`chargers.code`) |
 | --- | --- | --- | --- | --- |
