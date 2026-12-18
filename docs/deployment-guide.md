@@ -2,7 +2,7 @@
 
 [Chạy nhanh](../README.md) dùng compose.yaml để build từ mã nguồn. PostgreSQL cần quyền tạo extension btree_gist. Backend tạo bảng và dữ liệu mẫu khi khởi động. Không chạy chồng DDL lên lược đồ có sẵn.
 
-![Triển khai](figures/216.png)
+[Sơ đồ các nút và kết nối](deployment-diagram.md#52-các-nút-triển-khai)
 
 1. Tạo database trống, cấu hình POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB và DATABASE_URL nhất quán. Đổi JWT_SECRET, GATEWAY_SECRET và mật khẩu mẫu.
 2. GATEWAY_URL là địa chỉ trình duyệt mở được. RETURN_URL trỏ về /profile. WEBHOOK_URL dùng mạng Compose tới backend. Khi chạy khác máy cần cấu hình lại hai URL công khai.

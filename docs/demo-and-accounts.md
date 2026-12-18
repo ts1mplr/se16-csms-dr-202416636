@@ -3,9 +3,7 @@
 | Môi trường | Giao diện | Truy cập |
 |---|---|---|
 | Dev trên máy | [Mở CSMS](http://localhost:5173), [OpenAPI](http://localhost:5173/api/docs) | Với `.env.example`, tài xế `user` và `user2`, quản trị viên `admin`, mật khẩu mẫu `123456`. |
-| Địa chỉ bản public đã ghi trong repo | [Mở CSMS](https://csms.anhduclee.io.vn), [health](https://csms.anhduclee.io.vn/api/health) | Tạo tài khoản tại [trang đăng ký](https://csms.anhduclee.io.vn/register) khi site đang hoạt động. Tài khoản quản trị do người vận hành cấp. Xem [hồ sơ triển khai](contributions.md). |
-
-Kiểm tra từ môi trường bàn giao ngày 18/12/2026 chưa phân giải được tên miền public. Dùng stack dev ở bảng trên để trình diễn trong lúc chờ xác minh DNS hoặc URL hiện hành.
+| Môi trường từ xa | Dùng URL frontend HTTPS do người vận hành cấu hình. | Tạo tài khoản tài xế qua `/register`. Tài khoản quản trị do người vận hành cấp. |
 
 ## Kịch bản trên stack dev
 

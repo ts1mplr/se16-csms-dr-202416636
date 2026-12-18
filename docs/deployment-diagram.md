@@ -2,7 +2,16 @@
 
 ## 5.1. Cấu trúc mã nguồn và thành phần triển khai
 
-![Hình 5.1. Các gói ứng dụng và phụ thuộc theo hợp đồng API](figures/210.png)
+~~~mermaid
+flowchart LR
+    UI["React · api/client.ts"] -->|"HTTP /api/*"| R["FastAPI · routers và dependency"]
+    R --> S["services"]
+    R --> Q["db/queries"]
+    S --> Q
+    Q --> M["SQLAlchemy models"]
+    T["ticker"] --> S
+    R --> DTO["schemas"]
+~~~
 
 Hình 5.1. Các gói ứng dụng và phụ thuộc theo hợp đồng API
 
@@ -18,6 +27,21 @@ Frontend sử dụng cấu trúc dữ liệu do API công bố. Các bộ địn
 
 ## 5.2. Các nút triển khai
 
-![Trình duyệt, Nginx, FastAPI, PostgreSQL và gateway](figures/216.png)
+~~~mermaid
+flowchart LR
+    Browser["Trình duyệt"]
+    subgraph Compose["Mạng Docker Compose"]
+        Front["frontend · Nginx + React"]
+        API["backend · FastAPI + ticker"]
+        DB[("db · PostgreSQL 18")]
+        GW["gateway · FastAPI mô phỏng"]
+        Front -->|"/api/* · cổng 8000"| API
+        API -->|"SQL · cổng 5432"| DB
+        GW -->|"POST /api/wallet/webhook"| API
+    end
+    Browser -->|"HTTP 5173 ở dev"| Front
+    Browser -->|"Mở URL thanh toán · HTTP 8090 ở dev"| GW
+    GW -.->|"Liên kết về /profile"| Browser
+~~~
 
-Hình 5.2 mô tả luồng trên stack dev. Với môi trường từ xa, trình duyệt vào frontend và gateway qua URL HTTPS. Các kết nối FastAPI–PostgreSQL và gateway–webhook đi trong mạng Compose. Xem [cấu hình và trình tự triển khai](deployment-guide.md).
+Hình 5.2 mô tả các kết nối trên stack dev. Trên môi trường từ xa, trình duyệt mở frontend và gateway qua URL HTTPS. Xem [cấu hình và trình tự triển khai](deployment-guide.md).

@@ -1,7 +1,5 @@
 # Sprint 2 · Phiên sạc, nạp ví và vận hành
 
-Bản đối chiếu theo CSMS hiện hành. Báo cáo sprint của thiết kế cũ có thể xem ở ref `216ab62`.
-
 | Task | PBI | Bàn giao | Điều kiện xác minh |
 |---|---|---|---|
 | S2-01 | PBI-05 / US-03 | Đã có mở phiên, bảo toàn quyền giữ chỗ và chốt tự động. | TC05, TC08–11 và TC17 kiểm tra tranh chấp, mốc bàn giao và quyền. |

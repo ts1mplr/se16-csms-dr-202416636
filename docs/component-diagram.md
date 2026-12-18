@@ -34,7 +34,26 @@ Dịch vụ khóa trụ trước khi duyệt danh sách lịch. Mã lịch là c
 
 ## Nạp ví qua cổng thanh toán
 
-![Hình 4.8. Sơ đồ tuần tự nạp ví thành công qua cổng bên ngoài](figures/193.png)
+~~~mermaid
+sequenceDiagram
+    actor Driver as Tài xế
+    participant Web as Trình duyệt
+    participant API as Backend
+    participant DB as PostgreSQL
+    participant GW as Gateway mô phỏng
+    Driver->>Web: Nhập số tiền
+    Web->>API: POST /api/wallet/topup
+    API->>DB: Ghi lệnh pending
+    API-->>Web: Trả reference và URL đã ký
+    Web->>GW: Mở URL thanh toán
+    Driver->>GW: Xác nhận kết quả mô phỏng
+    GW->>API: POST /api/wallet/webhook
+    API->>DB: Xác minh lệnh và ghi kết quả trong giao dịch
+    API-->>GW: Trạng thái đã lưu
+    GW-->>Web: Trang kết quả và liên kết về Hồ sơ
+    Web->>API: GET /api/wallet/payments và /api/auth/me
+    API-->>Web: Lịch sử lệnh và số dư hiện hành
+~~~
 
 Hình 4.8. Sơ đồ tuần tự nạp ví thành công qua cổng bên ngoài
 
@@ -44,8 +63,8 @@ CSMS lưu mã lệnh, tài khoản và số tiền trước khi gọi cổng. Kh
 |---|---|
 | Xác nhận thành công | Khóa lệnh chờ, ghi có và chuyển lệnh sang thành công trong cùng giao dịch. |
 | Thông báo trùng | Đọc trạng thái cuối và phản hồi kết quả đã ghi. Số dư giữ nguyên. |
-| Chưa nhận kết quả | Hiển thị đang xử lý và đối chiếu lại với cổng theo mã lệnh. |
+| Chưa nhận kết quả | Lệnh giữ `pending`; trang Hồ sơ đọc trạng thái đã lưu trong CSMS. |
 | Sai số tiền hoặc chữ ký | Không cập nhật ví. Ghi nhận sai lệch để kiểm tra. |
-| Cổng xác nhận thất bại | Đóng lệnh thất bại. Lần thử mới có mã riêng. |
+| Cổng xác nhận thất bại hoặc bị hủy | Đóng lệnh với trạng thái `failed` hoặc `cancelled`. Lần thử mới có mã riêng. |
 
 Ví dụ, ví ban đầu có 20.000 đồng. Hai thông báo thành công của cùng lệnh nạp 80.000 đồng phải cho số dư cuối 100.000 đồng. Việc khóa lệnh và ràng buộc duy nhất trên mã tham chiếu cùng bảo vệ điều kiện này.

@@ -2,11 +2,22 @@
 
 ## 4.1.1. Kiến trúc logic
 
-![Hình 4.1. Luồng yêu cầu trong CSMS và ranh giới với cổng thanh toán](figures/156.png)
+~~~mermaid
+flowchart LR
+    Web["React / TypeScript"] -->|"JSON qua Nginx"| API["FastAPI · xác thực và phân quyền"]
+    API --> S["Dịch vụ nghiệp vụ"]
+    API -->|"Đọc dữ liệu"| Q["Truy vấn SQLAlchemy"]
+    S --> Q
+    T["Ticker"] --> S
+    Q --> P[("PostgreSQL")]
+    S -->|"Phiên đã commit"| O["Observer ghi log"]
+    Web -->|"Mở URL thanh toán"| G["Gateway mô phỏng"]
+    G -->|"Webhook kết quả"| API
+~~~
 
 Hình 4.1. Luồng yêu cầu trong CSMS và ranh giới với cổng thanh toán
 
-Ứng dụng gửi yêu cầu HTTP dưới dạng JSON. API xác thực người gọi, kiểm tra quyền và chuyển dữ liệu cho dịch vụ. Dịch vụ áp dụng quy tắc nghiệp vụ, truy cập PostgreSQL qua SQLAlchemy rồi trả kết quả theo đường ngược lại. Khi không cần nạp ví, quy trình đặt lịch và quyết toán chỉ sử dụng dữ liệu nội bộ.
+Ứng dụng gửi yêu cầu HTTP dưới dạng JSON. API xác thực người gọi, kiểm tra quyền và chuyển dữ liệu cho dịch vụ khi cần thực thi nghiệp vụ. Frontend mở URL thanh toán do backend trả. Gateway gửi kết quả qua webhook; backend mới cập nhật sổ ví.
 
 ## Điều phối theo thời gian
 

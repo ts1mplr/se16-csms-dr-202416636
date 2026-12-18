@@ -18,9 +18,13 @@ Observer chạy trong tiến trình và phục vụ theo dõi vận hành. Một
 
 ## 4.3. Thiết kế ca sử dụng
 
-![Hình 4.2. Các lớp giao diện, dịch vụ điều khiển và đối tượng miền chính](figures/166.png)
+| Luồng | Điểm vào FastAPI | Xử lý nghiệp vụ và dữ liệu |
+|---|---|---|
+| Tra cứu trạm | `routers/stations.py` | `services/station_service.py`, truy vấn trạm và trụ. |
+| Đặt và hủy | `routers/reservations.py` | `services/reservation_service.py`, lịch và sổ giao dịch ví. |
+| Mở và chốt phiên | `routers/sessions.py` | `services/session_service.py`, phiên sạc, ví và thưởng. |
+| Nạp và tra cứu ví | `routers/wallet.py` | Tạo lệnh nạp và xử lý webhook qua `db/queries/payments.py`. |
 
-Hình 4.2. Các lớp giao diện, dịch vụ điều khiển và đối tượng miền chính
 
 UC08 và UC09 dùng dịch vụ quản lý trụ để thay đổi trạng thái Charger. Khi ngừng trụ, dịch vụ này phối hợp với dịch vụ phiên và lịch để giải quyết từng khoản hoàn theo BRL11.
 

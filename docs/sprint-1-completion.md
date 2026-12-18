@@ -1,7 +1,5 @@
 # Sprint 1 · Nền tảng và đặt lịch
 
-Bản đối chiếu theo CSMS hiện hành. Báo cáo sprint của thiết kế cũ có thể xem ở ref `216ab62`.
-
 | Task | PBI | Bàn giao | Điều kiện xác minh |
 |---|---|---|---|
 | S1-01 | PBI-01 | Đã có lược đồ, migration và dữ liệu mẫu. | Dựng stack dev mới và kiểm tra API đọc được trạm. |

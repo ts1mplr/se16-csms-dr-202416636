@@ -26,7 +26,7 @@ Khoảng thời gian [a, b) gồm thời điểm a và kết thúc ngay trước
 
 | Mã | Quy tắc |
 |---|---|
-| BRL01 | Mọi phiên đều gắn với tài xế đã đăng nhập. Khách vãng lai là tài xế sạc trực tiếp. Một tài khoản và một trụ đều chỉ có tối đa một phiên đang hoạt động. |
+| BRL01 | Mọi phiên đều gắn với tài xế đã đăng nhập. Một tài khoản và một trụ đều chỉ có tối đa một phiên đang hoạt động. |
 | BRL02 | Từ chối lịch giao nhau nếu cùng trụ hoặc cùng tài khoản. Lịch đã hủy hay đã đóng không giữ chỗ. Với các yêu cầu đồng thời, kiểm tra và ghi lịch trong cùng giao dịch. |
 | BRL03 | Trong giờ giữ chỗ, chỉ chủ lịch có quyền mở phiên. Ngoài giờ giữ chỗ, tài xế được sạc ngay khi trụ hoạt động, rảnh và còn khả năng thanh toán. Không yêu cầu còn tối thiểu 15 phút. |
 | BRL04 | Khi bắt đầu lượt đặt kế tiếp trên trụ, chốt phiên trước tại đúng giờ hẹn. Nếu tài xế còn phiên ở trụ khác, họ phải kết thúc phiên đó trước khi mở phiên mới. |
@@ -37,7 +37,7 @@ Khoảng thời gian [a, b) gồm thời điểm a và kết thúc ngay trước
 |---|---|
 | BRL05 | Thu đủ giá trị khung giờ từ ví trước khi xác nhận lịch. Phút thưởng không giảm cọc. Nếu thiếu tiền hoặc không tạo được lịch, không trừ cọc. |
 | BRL06 | Chỉ chủ lịch được hủy trước giờ bắt đầu. Hoàn đủ nếu còn ít nhất 60 phút, hoàn một nửa nếu còn dưới 60 phút. Vắng mặt cả khung giờ thì mất cọc. |
-| BRL07 | Không giới hạn phiên ở hai giờ. Hết giờ đặt, tiếp tục cùng phiên nếu chưa đến lượt kế tiếp và còn nguồn chi trả. Dừng theo yêu cầu, khi hết nguồn chi trả, khi bàn giao hoặc khi trụ gặp sự cố. |
+| BRL07 | Hết giờ đặt, tiếp tục cùng phiên nếu chưa đến lượt kế tiếp và còn nguồn chi trả. Dừng theo yêu cầu, khi hết nguồn chi trả, khi bàn giao hoặc khi trụ gặp sự cố. |
 | BRL08 | Dùng thời gian thưởng có sẵn trước, tính phí thời gian còn lại theo giá giờ. Cấn trừ tiền cọc một lần. Hoàn dư hoặc trừ phần thiếu từ ví. Với sạc trực tiếp, tiền cọc bằng 0. |
 | BRL09 | Ví 0 đồng vẫn được sạc bằng phút thưởng. Cứ đủ 300 phút thực trả thì tự động cấp 60 phút thưởng cho phiên sau. Giữ phần dư, cho phép nhiều mốc và loại thời gian miễn phí khỏi tích lũy. |
 | BRL10 | Cổng ngoài chỉ nạp ví. Mỗi giao dịch nạp thành công được ghi có một lần. Khoản đang chờ hoặc thất bại chưa làm tăng số dư. |

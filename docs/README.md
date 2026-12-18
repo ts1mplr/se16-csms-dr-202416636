@@ -10,4 +10,4 @@
 6. [Truy vết](traceability-matrix.md) · [TC01–17](functional-test-cases.md) · [Kết quả](test-report.md) · [Chạy lại](../tests/README.md)
 7. [Sprint Backlogs](sprint-backlogs.md) · [Sprint 1](sprint-1-completion.md) · [Sprint 2](sprint-2-completion.md) · [Hoàn thành theo PBI](pbi-completion.md) · [Tổng hợp kỹ thuật](technical-tasks-summary.md) · [Bàn giao](release.md)
 
-Hồ sơ phân công và ảnh lỗi cũ được giữ để đối chiếu lịch sử. Dùng [báo cáo thực thi](test-execution-report.md) và [checklist hồi quy](../tests/regression-checklist.md) để nghiệm thu phiên bản hiện hành.
+Dùng [báo cáo thực thi](test-execution-report.md), [ảnh evidence](evidence/README.md) và [checklist hồi quy](../tests/regression-checklist.md) để nghiệm thu.
