@@ -7,6 +7,15 @@
 1. Tạo database trống, cấu hình POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB và DATABASE_URL nhất quán. Đổi JWT_SECRET, GATEWAY_SECRET và mật khẩu mẫu.
 2. GATEWAY_URL là địa chỉ trình duyệt mở được. RETURN_URL trỏ về /profile. WEBHOOK_URL dùng mạng Compose tới backend. Khi chạy khác máy cần cấu hình lại hai URL công khai.
 3. Dùng docker compose config --quiet, khởi động, kiểm tra /api/health, sau đó chạy [kiểm thử](../tests/README.md).
-4. compose.prod.yaml dùng ba image ứng dụng đã xuất bản. Chỉ sử dụng khi image cùng phiên bản và có database mới. Đặt reverse proxy HTTPS trước hai dịch vụ web. Cổng mô phỏng cho phép tự xác nhận nạp, chỉ dành cho trình diễn nội bộ.
+4. `compose.prod.yaml` dùng ba image ứng dụng đã xuất bản. Đặt `CSMS_IMAGE_TAG` bằng SHA ngắn của một pipeline thành công trong `.env` trên máy triển khai để cả ba image cùng phiên bản. Đặt reverse proxy HTTPS trước hai dịch vụ web. Cổng mô phỏng cho phép tự xác nhận nạp, chỉ dành cho trình diễn nội bộ.
+
+~~~sh
+docker compose -f compose.prod.yaml config --quiet
+docker compose -f compose.prod.yaml pull
+docker compose -f compose.prod.yaml up -d
+docker compose -f compose.prod.yaml ps
+~~~
+
+Nghiệm thu trên URL được cấp cho môi trường đó. Mở giao diện, kiểm tra `/api/health`, xem danh sách trạm và đi qua [kịch bản demo](demo-and-accounts.md). Khi cập nhật một stack đã có dữ liệu, đối chiếu điều kiện lược đồ trong [gói bàn giao](release.md) trước khi thay image.
 
 Khóa giao dịch chung ưu tiên tính nhất quán trong môi trường dev. Cần đo tải và đánh giá lại phạm vi khóa trước khi mở rộng.

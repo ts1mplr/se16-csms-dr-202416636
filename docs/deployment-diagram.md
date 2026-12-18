@@ -15,3 +15,9 @@ Frontend sử dụng cấu trúc dữ liệu do API công bố. Các bộ địn
 | backend/app/services | reservation_service.py quản lý lịch. session_service.py xử lý phiên. pricing.py và refund.py tính các khoản phí và hoàn. |
 | backend/app/models và db | Ánh xạ dữ liệu và tổ chức truy vấn PostgreSQL. |
 | compose.prod.yaml | Khai báo các dịch vụ db, backend, gateway và frontend cùng quan hệ khởi động. |
+
+## 5.2. Các nút triển khai
+
+![Trình duyệt, Nginx, FastAPI, PostgreSQL và gateway](figures/216.png)
+
+Hình 5.2 mô tả luồng trên stack dev. Với môi trường từ xa, trình duyệt vào frontend và gateway qua URL HTTPS. Các kết nối FastAPI–PostgreSQL và gateway–webhook đi trong mạng Compose. Xem [cấu hình và trình tự triển khai](deployment-guide.md).

@@ -7,8 +7,10 @@ from sqlalchemy import select
 
 from ..db import queries, transaction
 from ..db.queries.coordination import active_for_user
+from ..db.transaction import after_commit
 from ..models import Charger
 from .pricing import money
+from .session_events import SessionSettled, notify_settlement
 
 
 async def get_price_per_hour(db, charger):
@@ -127,3 +129,5 @@ async def settle_session(db, charger, session, ended_at, *, free_of_charge=False
         )
     charger.status = "available"
     await db.flush()
+    event = SessionSettled(session.id, charger.id, reason, ended_at)
+    after_commit(db, lambda: notify_settlement(event))

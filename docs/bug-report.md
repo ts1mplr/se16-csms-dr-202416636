@@ -1,8 +1,18 @@
-> Hồ sơ lịch sử của bản trước khi thiết kế lại. Xem [đặc tả hiện hành](README.md) và [kết quả kiểm thử mới](test-report.md).
-
 # Bug Report — Báo cáo lỗi CSMS
 
-Tài liệu này tổng hợp ba vấn đề về tính phí sạc, hoàn tiền cọc và giờ đặt mặc định của CSMS (dòng 24 của checklist bàn giao). Mỗi mục ghi rõ cách tái hiện, mức độ ảnh hưởng và hướng xử lý.
+## Trạng thái theo thiết kế hiện hành
+
+| Mã | Trạng thái | Bằng chứng đối chiếu |
+|---|---|---|
+| BUG-01 | Yêu cầu đã thay đổi. BRL07 cho phép phiên dài hơn hai giờ. | TC08–09 kiểm tra mốc bàn giao và cách tính phí ở phiên kéo dài. |
+| BUG-02 | Đã đồng bộ ngưỡng tối thiểu một giờ giữa UI và API. | ASGI thử ngưỡng đúng 60 phút và trường hợp thiếu hai giây. |
+| BUG-03 | Đã sửa giờ mặc định sang mốc nửa giờ kế tiếp. | Unit frontend chạy năm mốc đầu vào, gồm trước và sau phút 30 và qua nửa đêm. |
+
+[Báo cáo thực thi hiện hành](test-execution-report.md)
+
+## Hồ sơ tái hiện của thiết kế trước
+
+Các mục dưới đây giữ điều kiện và kết quả đã ghi tại thời điểm báo lỗi. Dùng ref `216ab62` hoặc lịch sử Git để đối chiếu tài liệu cũ khi cần.
 
 ---
 
@@ -14,9 +24,9 @@ Tài liệu này tổng hợp ba vấn đề về tính phí sạc, hoàn tiền
 | BUG-02 | Khoảng dung sai 5 giây khi đặt lịch có thể khiến người dùng chỉ được hoàn 50% ngay sau khi đặt | Medium | Đã kiểm tra điều kiện biên, cần xác nhận chính sách |
 | BUG-03 | Giờ đặt mặc định bỏ qua mốc nửa giờ kế tiếp | Minor | Đã tái hiện ở cấp hàm trên Node.js 24.24.0 |
 
-Cả ba mục đang mở. Mức độ dựa trên tác động đến phí sạc, tiền cọc và thao tác trên giao diện. Các kiểm tra dưới đây dùng bản mã nguồn CSMS trong gói ZIP nhánh main. Phần backend dùng Python để đánh giá trực tiếp các biểu thức trong mã nguồn với thời điểm cố định. Việc xác nhận toàn luồng qua FastAPI và PostgreSQL còn chờ thực hiện.
+Cả ba mục được ghi là đang mở trong đợt rà soát cũ. Mức độ dựa trên tác động đến phí sạc, tiền cọc và thao tác trên giao diện. Phần backend của đợt này đánh giá biểu thức với thời điểm cố định.
 
-[Báo cáo thực thi của nhóm](./test-execution-report.md) ghi nhận 31 mục đạt, 0 mục lỗi và 5 mục chưa chạy hoặc bị chặn trên commit `1ceb648`. Ba phát hiện dưới đây thuộc đợt rà soát bổ sung. Các mốc giờ trong từng ca dùng cùng ngày và cùng múi giờ.
+Báo cáo của nhóm khi đó ghi nhận 31 mục đạt và 5 mục chưa chạy hoặc bị chặn trên commit `1ceb648`. Ba phát hiện dưới đây thuộc đợt rà soát bổ sung. Các mốc giờ trong từng ca dùng cùng ngày và múi giờ.
 
 ## 2. BUG-01 · Phiên sạc có thể vượt giới hạn tính phí 2 giờ
 

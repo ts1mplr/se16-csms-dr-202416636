@@ -1,5 +1,5 @@
 # Quy trình build
 
-Docker Compose đóng gói frontend, backend và gateway. Frontend chạy kiểm tra kiểu và Vite trước khi đưa tài nguyên vào Nginx. Dùng docker compose build để kiểm tra riêng bước tạo image.
+Docker Compose đóng gói frontend, backend và gateway. Frontend chạy `npm test`, kiểm tra kiểu và build Vite trước khi đưa tài nguyên vào Nginx. Dùng `docker compose build` để dựng riêng ba image.
 
-[Xem thêm](deployment-guide.md)
+GitLab lưu đầu ra unit, ASGI và gateway ở artifact `test-results/` của job `test-dev`, cùng Git SHA đã kiểm tra. Xem [hướng dẫn triển khai](deployment-guide.md) và [cách chạy lại](../tests/README.md).

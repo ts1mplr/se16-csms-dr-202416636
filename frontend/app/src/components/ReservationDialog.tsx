@@ -5,6 +5,8 @@ import type { Charger, Reservation, Station } from '../api/types'
 import { useAuth } from '../context/AuthContext'
 import { formatDuration, formatVnd, roundUpToNextHalfHour, toDateTimeInputValue } from '../lib/format'
 
+const RESERVATION_LEAD_MS = 60 * 60 * 1000
+
 interface Props {
     charger: Charger | null
     station: Station
@@ -21,7 +23,7 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
 
     useEffect(() => {
         if (!charger) return
-        const startDate = roundUpToNextHalfHour(new Date(Date.now() + 60 * 60 * 1000))
+        const startDate = roundUpToNextHalfHour(new Date(Date.now() + RESERVATION_LEAD_MS))
         const endDate = new Date(startDate.getTime() + 60 * 60 * 1000)
         setStart(toDateTimeInputValue(startDate))
         setEnd(toDateTimeInputValue(endDate))
@@ -45,7 +47,7 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
             setError('Vui lòng chọn thời gian bắt đầu và kết thúc.')
             return
         }
-        if (startDate.getTime() < Date.now() + 60 * 60 * 1000 - 5000) {
+        if (startDate.getTime() < Date.now() + RESERVATION_LEAD_MS) {
             setError('Chỉ được đặt trước ít nhất 1 tiếng.')
             return
         }

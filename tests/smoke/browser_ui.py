@@ -1,13 +1,18 @@
-"""Optional Playwright test against local dev. Requires Edge and default demo data."""
+"""Playwright smoke test against a dev stack with default demo data."""
+from os import getenv
+
 from playwright.sync_api import sync_playwright
 
+base_url = getenv("CSMS_UI_URL", "http://localhost:5173").rstrip("/")
+channel = getenv("CSMS_BROWSER_CHANNEL", "msedge") or None
+
 with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(channel="msedge", headless=True)
+    browser = playwright.chromium.launch(channel=channel, headless=True)
     page = browser.new_page()
     page.set_default_timeout(8000)
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto("http://localhost:5173/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
     station = page.get_by_role("button", name="Trạm sạc Hồ Tây")
     station.first.click()
     page.get_by_text("Đăng nhập để sạc", exact=True).first.click()
@@ -22,7 +27,7 @@ with sync_playwright() as playwright:
     page.reload(wait_until="domcontentloaded")
     stop.click()
     page.get_by_text("Hoá đơn phiên sạc").wait_for()
-    page.goto("http://localhost:5173/profile")
+    page.goto(f"{base_url}/profile")
     page.get_by_text("+ Nạp tiền").click()
     page.locator("form input").first.fill("50000")
     page.get_by_text("Nạp tiền", exact=True).last.click()
@@ -31,4 +36,4 @@ with sync_playwright() as playwright:
     page.get_by_text("+ Nạp tiền").wait_for()
     assert not errors, errors
     browser.close()
-    print("Edge UI OK")
+    print(f"{channel or 'Chromium'} UI OK")

@@ -10,8 +10,10 @@ Get-Content -Raw -Encoding UTF8 tests/smoke/gateway.py | docker compose exec -T 
 
 Trên Linux dùng make test. Tệp test_csms_e2e.py tạo schema riêng, cố định đồng hồ dịch vụ và dọn schema khi kết thúc. gateway.py dùng HTTP qua Nginx và cổng thật của môi trường giả lập, tạo một tài khoản ngẫu nhiên cùng ba lệnh nạp trong database dev. Chỉ chạy trên dev. Mỗi tiến trình phải thoát với mã 0.
 
-[Điều kiện nghiệm thu](../docs/functional-test-cases.md) · [Kiểm tra UI](ui-test-cases.md)
+[Điều kiện nghiệm thu](../docs/functional-test-cases.md) · [Kiểm tra UI](ui-test-cases.md) · [Checklist hồi quy](regression-checklist.md)
 
 ## Trình duyệt
 
-Cài Playwright cho Python và Microsoft Edge. Dùng python tests/smoke/browser_ui.py trên stack dev với tài khoản mẫu user, trụ Hồ Tây rảnh và không có phiên đang chạy. Kiểm thử tạo phiên thật trên dev và một lệnh nạp bị hủy. Trình duyệt chạy với hồ sơ tạm.
+Cài Playwright cho Python và Microsoft Edge. Chạy `python tests/smoke/browser_ui.py` trên stack dev với tài khoản mẫu user, trụ Hồ Tây rảnh và không có phiên đang chạy. Kiểm thử tạo phiên trên dev và một lệnh nạp bị hủy. Trình duyệt chạy với hồ sơ tạm.
+
+Khi chạy bằng Chromium của Playwright, đặt `CSMS_BROWSER_CHANNEL` thành chuỗi rỗng. Dùng `CSMS_UI_URL` nếu giao diện dev có địa chỉ khác. URL trả về từ gateway và URL thanh toán phải mở được từ trình duyệt.

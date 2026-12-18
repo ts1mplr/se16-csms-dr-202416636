@@ -1,5 +1,6 @@
 """Run inside the backend container. Each run owns a temporary PostgreSQL schema."""
 import asyncio
+from contextlib import ExitStack
 from sqlalchemy import update
 from app.models import User
 from datetime import datetime, timezone, timedelta
@@ -10,11 +11,12 @@ import httpx
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
 from app.core.config import settings
-from app.db import get_db
+from app.db import get_db, transaction
 from app.db.session import Base
 from app.main import app
 from app.routers.wallet import sign
 from app.seed import seed_all
+from app.services.session_events import subscribe_to_settlements
 from app.services.ticker import synchronize
 
 
@@ -26,7 +28,7 @@ class Clock(datetime):
         return cls.now_at
 
 
-async def exercise(client, factory):
+async def exercise(client, factory, settlements):
     async def call(path, actor=None, data=None, code=200):
         headers = {"Authorization": "Bearer " + actor} if actor else {}
         response = await client.request("GET" if data is None else "POST", "/api" + path,
@@ -39,8 +41,9 @@ async def exercise(client, factory):
 
     async def advance(seconds):
         Clock.now_at += timedelta(seconds=seconds)
-        async with factory.begin() as db:
-            await synchronize(db)
+        async with factory() as db:
+            async with transaction(db):
+                await synchronize(db)
 
     async def start(actor, charger, code=201):
         return await call("/sessions/start", actor, {"charger_id": charger}, code)
@@ -69,6 +72,12 @@ async def exercise(client, factory):
     await reserve(empty, x, 120, code=402)
     await reserve(a, x, 30, code=400)
     await reserve(a, x, 120, 14, 400)
+    now = Clock.now_at
+    Clock.now_at += timedelta(seconds=2)
+    boundary = now + timedelta(hours=1)
+    await call("/reservations", a, dict(charger_id=x, start_time=boundary.isoformat(),
+               end_time=(boundary + timedelta(hours=1)).isoformat()), 400)
+    Clock.now_at = now
     print("TC01, TC02, TC06: station, login, funding, booking limits")
 
     async def race(path, payloads):
@@ -180,10 +189,22 @@ async def exercise(client, factory):
     response = await client.patch(f"/api/chargers/{x}", json={"status": "available", "reason": "OK"},
                                   headers={"Authorization": "Bearer " + admin})
     assert response.json()["charger"]["status_reason"] == "OK"
-    assert await call("/wallet/payments", a)
+    for actor in (a, b, empty):
+        movements = await call("/wallet/payments", actor)
+        successful_movements = sum(row["amount"] for row in movements if row["status"] == "success")
+        assert successful_movements == await balance(actor), movements
     assert await call("/admin/payments", admin)
     assert await call("/sessions/me", a)
     print("TC15–16: incident, full restoration and reopening")
+
+    reasons = {event.session_id: event.reason for event in settlements}
+    assert len(reasons) == len(settlements)
+    assert reasons[running["id"]] == "manual"
+    assert reasons[overtime["id"]] == "handover"
+    assert reasons[long_session["id"]] == "funds"
+    assert reasons[lan["id"]] == "manual"
+    assert reasons[interrupted["id"]] == "fault"
+    print(f"Observer OK: {len(settlements)} committed settlements, no duplicates")
 
 
 async def main():
@@ -203,12 +224,13 @@ async def main():
         async with factory() as db:
             await seed_all(db)
         app.dependency_overrides[get_db] = scoped
-        from contextlib import ExitStack
         with ExitStack() as stack:
+            settlements = []
+            stack.callback(subscribe_to_settlements(settlements.append))
             for module in ("session_service", "reservation_service", "ticker", "charger_service", "station_service"):
                 stack.enter_context(patch("app.services." + module + ".datetime", Clock))
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-                await exercise(client, factory)
+                await exercise(client, factory, settlements)
     finally:
         app.dependency_overrides.clear()
         async with engine.begin() as conn:

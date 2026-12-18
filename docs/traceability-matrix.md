@@ -5,9 +5,20 @@
 | Mục tiêu | Quy tắc | Chức năng | Ca sử dụng | Ca kiểm thử |
 |---|---|---|---|---|
 | BR01 | BRL03 | FR01 | UC01 | TC01 |
-| BR02 | BRL01–07 | FR02–05 | UC02–05 | TC02–10 |
+| BR02 | BRL01–07 | FR02–05 | UC02–05 | TC02–10, TC17 |
 | BR03 | BRL05–08, 10 | FR03–07 | UC02–07 | TC06–14 |
 | BR04 | BRL08–09 | FR05, FR07 | UC05, UC07 | TC11–13 |
 | BR05 | BRL11 | FR05, FR08 | UC08–09 | TC15–16 |
 
 ## Ma trận nghiệm thu
+
+| Yêu cầu | Điều kiện đạt | Bằng chứng |
+|---|---|---|
+| NFR01 | Khi hai yêu cầu xung đột chạy đồng thời, chỉ có một lịch hoặc một phiên hợp lệ. | TC03–05 |
+| NFR02 | Tài khoản không thể sửa hoặc chốt tài nguyên của người khác. | TC02, TC17 |
+| NFR03 | Ticker chạy muộn vẫn tính đến mốc bàn giao, với thời gian xử lý được ghi riêng. | TC08–10 |
+| NFR04 | Lệnh nạp, dừng hoặc báo lỗi nhận lại kết quả cũ khi gửi lặp. | TC13–16 |
+| NFR05 | Đối chiếu phí và thưởng với biên nhận, cọc và sổ giao dịch. | TC11–16 và [kiểm tra số dư](../tests/regression-checklist.md) |
+| PBI-09 | Mỗi phiên đã quyết toán phát một thông báo trong tiến trình sau commit. | [Unit Observer](../backend/tests/test_session_observers.py), [ASGI](../tests/smoke/test_csms_e2e.py) |
+
+Nguồn tình huống và kết quả mong đợi ở [TC01–17](functional-test-cases.md).

@@ -8,5 +8,6 @@
 4. [Lược đồ](database-design.md) · [ERD](database-erd.md) · [REST](api-reference.md) · [Giao diện](frontend-ui.md)
 5. [Triển khai](deployment-guide.md) · [Cổng giả lập](deploy-environment.md) · [Tài khoản](demo-and-accounts.md)
 6. [Truy vết](traceability-matrix.md) · [TC01–17](functional-test-cases.md) · [Kết quả](test-report.md) · [Chạy lại](../tests/README.md)
+7. [Sprint Backlogs](sprint-backlogs.md) · [Sprint 1](sprint-1-completion.md) · [Sprint 2](sprint-2-completion.md) · [Hoàn thành theo PBI](pbi-completion.md) · [Tổng hợp kỹ thuật](technical-tasks-summary.md) · [Bàn giao](release.md)
 
-Báo cáo sprint, phân công và ảnh lỗi cũ được giữ làm hồ sơ lịch sử. Dùng các tài liệu trên để nghiệm thu phiên bản hiện tại.
+Hồ sơ phân công và ảnh lỗi cũ được giữ để đối chiếu lịch sử. Dùng [báo cáo thực thi](test-execution-report.md) và [checklist hồi quy](../tests/regression-checklist.md) để nghiệm thu phiên bản hiện hành.

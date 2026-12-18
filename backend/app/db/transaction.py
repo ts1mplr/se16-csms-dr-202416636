@@ -10,10 +10,19 @@ dữ liệu từ database — cách xử lý tường minh của FastAPI/SQLAlch
 ``@Transactional`` của Spring.
 """
 
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import AsyncSession
+
+logger = logging.getLogger(__name__)
+_AFTER_COMMIT = "csms_after_commit"
+
+
+def after_commit(db: AsyncSession, callback: Callable[[], None]) -> None:
+    """Queue an in-process notification for the current transaction."""
+    db.info.setdefault(_AFTER_COMMIT, []).append(callback)
 
 
 @asynccontextmanager
@@ -30,6 +39,14 @@ async def transaction(db: AsyncSession) -> AsyncIterator[AsyncSession]:
         db.expire_all()
         await db.rollback()
         raise
+    else:
+        for callback in db.info.pop(_AFTER_COMMIT, ()):
+            try:
+                callback()
+            except Exception:
+                logger.exception("Post-commit callback failed")
+    finally:
+        db.info.pop(_AFTER_COMMIT, None)
 
 
 __all__ = ["transaction"]

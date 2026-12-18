@@ -86,9 +86,8 @@ Chạy `git log --no-merges` và trích mã `#N` từ thông điệp commit cho 
 | Trần Chí Đạt | 9, 17, 25, 33, 41 |
 
 > **Ghi chú minh bạch:** hai đầu việc **#2 (Product Vision của Tuấn)** và **#32 (Observer của Minh)**
-> chưa có commit gắn mã tương ứng — Product Vision được tạo trong commit khởi tạo `207170f`
-> (không ghi mã), còn **Observer chưa được hiện thực** trong mã nguồn (xem
-> [`design-patterns-fastapi.md`](./design-patterns-fastapi.md) §5). Nguyễn Chiến Công
+> chưa có commit gắn mã tương ứng tại thời điểm lập hồ sơ — Product Vision được tạo trong commit khởi tạo `207170f`
+> (không ghi mã). Bản hiện hành đã có [Observer sau quyết toán](design-patterns.md#observer-khi-phiên-đã-được-quyết-toán). Nguyễn Chiến Công
 > đóng góp bằng các commit `feat(backend)` / `docs(db)` không gắn mã `#N`.
 
 ---

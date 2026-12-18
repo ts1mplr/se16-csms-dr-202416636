@@ -44,7 +44,6 @@ export function roundUpToNextHalfHour(date: Date): Date {
     const result = new Date(date)
     result.setSeconds(0, 0)
     const minutes = result.getMinutes()
-    const add = minutes === 0 ? 30 : 60 - minutes
-    result.setMinutes(minutes + add)
+    result.setMinutes(minutes < 30 ? 30 : 60)
     return result
 }

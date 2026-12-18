@@ -8,6 +8,13 @@
 | Dịch vụ web | Tách bộ định tuyến và dịch vụ nghiệp vụ | Bộ định tuyến kiểm tra đầu vào. Dịch vụ xác minh quyền và thực hiện thao tác trong hợp đồng. |
 | Lưu trữ | Gom các thay đổi liên quan trong giao dịch | Khi thu cọc thất bại, hủy cả bản ghi lịch để tránh giữ chỗ sai. |
 | Cổng nạp | Bộ chuyển đổi giao tiếp | Chuyển phản hồi riêng của nhà cung cấp sang mã lệnh, số tiền và trạng thái mà dịch vụ ví hiểu. |
+| Quyết toán | Observer | Dịch vụ phát `SessionSettled` sau commit. Observer mặc định ghi mã phiên, trụ, lý do và mốc kết thúc vào log. |
+
+## Observer khi phiên đã được quyết toán
+
+[Dịch vụ phiên](../backend/app/services/session_service.py) tạo sự kiện từ dữ liệu đã flush, còn [transaction](../backend/app/db/transaction.py) chỉ chuyển sự kiện sang [các observer](../backend/app/services/session_events.py) sau khi commit thành công. Dừng tay, bàn giao, hết nguồn chi trả và sự cố dùng chung điểm phát. Yêu cầu dừng lặp đọc lại biên nhận; rollback bỏ thông báo đang chờ.
+
+Observer chạy trong tiến trình và phục vụ theo dõi vận hành. Một observer có thể hủy đăng ký. Nếu một observer lỗi, các observer còn lại vẫn nhận sự kiện và kết quả ví đã commit giữ nguyên. Nhật ký không lưu thông tin tài khoản hay số dư. Các phép thử nằm ở [unit](../backend/tests/test_session_observers.py) và [smoke ASGI](../tests/smoke/test_csms_e2e.py).
 
 ## 4.3. Thiết kế ca sử dụng
 

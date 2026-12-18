@@ -21,10 +21,27 @@ test-dev:
   script:
     - cp .env.example .env
     - docker compose up -d --build
-    - docker compose exec -T backend python -c "import httpx,time; assert any((time.sleep(1) or httpx.get('http://frontend/api/health').is_success) for _ in range(30))"
-    - docker compose exec -T backend python -m unittest discover -s tests
-    - docker compose exec -T backend python - < tests/smoke/test_csms_e2e.py
-    - docker compose exec -T backend python - < tests/smoke/gateway.py
+    - |
+      ready=0
+      for attempt in $(seq 1 30); do
+        if docker compose exec -T backend python -c "import httpx; httpx.get('http://frontend/api/health', timeout=2).raise_for_status()" 2>/dev/null; then
+          ready=1
+          break
+        fi
+        sleep 1
+      done
+      test "$ready" = 1
+    - |
+      set -o pipefail
+      mkdir -p test-results
+      printf '%s\n' "$CI_COMMIT_SHA" > test-results/commit.txt
+      docker compose exec -T backend python -m unittest discover -s tests -v 2>&1 | tee test-results/unit.log
+      docker compose exec -T backend python - < tests/smoke/test_csms_e2e.py 2>&1 | tee test-results/asgi.log
+      docker compose exec -T backend python - < tests/smoke/gateway.py 2>&1 | tee test-results/gateway.log
+  artifacts:
+    when: always
+    paths:
+      - test-results/
 
 build-backend:
   stage: build

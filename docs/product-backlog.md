@@ -62,6 +62,25 @@ Thời điểm hết lịch kết thúc quyền ưu tiên. Thời điểm kết 
 | FR07 | Tính và hiển thị thưởng. | Tiến độ đến mốc tiếp theo, số phút khả dụng. |
 | FR08 | Quản lý trạm, trụ và xử lý sự cố. | Trạng thái phục vụ và kết quả xử lý từng lịch, phiên. |
 
+## Product Backlog hiện hành
+
+P0 là mục bắt buộc khi bàn giao. P1 là mục tiếp theo trong phạm vi đồ án. Xem [bảng hoàn thành](pbi-completion.md) để đối chiếu mã nguồn và kiểm thử.
+
+| PBI | Ưu tiên | Sprint | Đầu ra | Tiêu chí nghiệm thu |
+|---|---|---|---|---|
+| PBI-01 | P0 | 1 | Khởi tạo PostgreSQL và dữ liệu mẫu | Stack dev mới tạo sáu bảng và có tài xế, quản trị viên, trạm và trụ. |
+| PBI-02 | P0 | 1 | Đăng ký, đăng nhập và phân quyền (FR02) | Phiên phải có chủ đã đăng nhập, tài nguyên riêng chỉ đọc hoặc sửa đúng quyền. TC02, TC17. |
+| PBI-03 | P0 | 1 | Tra cứu trạm, giá và lịch trụ (FR01) | Tìm theo địa chỉ hoặc vị trí và thấy đúng trạng thái. TC01. |
+| PBI-04 | P0 | 1 | Đặt, hủy lịch, thu và hoàn cọc (FR03) | Chặn lịch xung đột và hoàn cọc đúng mốc 60 phút. TC03–04, TC06–07. |
+| PBI-05 | P0 | 2 | Mở, theo dõi và bàn giao phiên sạc (FR04–05) | Mỗi tài khoản và trụ chỉ có một phiên hoạt động, chốt đúng mốc bàn giao. TC02, TC05, TC08–11, TC17. |
+| PBI-06 | P0 | 2 | Quyết toán, lịch sử ví và thưởng (FR05–07) | Ví, cọc và thưởng khớp biên nhận kể cả khi gửi lại yêu cầu. TC11–13. |
+| PBI-07 | P0 | 2 | Nạp ví qua cổng mô phỏng (FR06) | Chỉ lệnh thành công ghi có và mỗi lệnh chỉ ghi có một lần. TC14. |
+| PBI-08 | P1 | 2 | Quản trị trạm, trụ và xử lý sự cố (FR08) | Phiên bị sự cố được miễn phí, cọc hoàn một lần và trụ mở lại sau xác nhận. TC15–16. |
+| PBI-09 | P0 | 2 | Observer cho phiên đã quyết toán | Thông báo sau commit, có lý do đóng phiên và không phát lại khi gọi dừng lặp. Observer lỗi không ảnh hưởng biên nhận. |
+| PBI-10 | P0 | 2 | Hồi quy và bàn giao stack | Có lệnh chạy, kết quả theo nhóm và kịch bản demo có thể tái hiện. |
+
+Tích hợp OCPP, đo điện năng từ thiết bị và thanh toán ngân hàng thật thuộc backlog mở rộng. Bản bàn giao dùng trụ và cổng nạp mô phỏng.
+
 ## Tiêu chí nghiệm thu phi chức năng
 
 | Mã | Thuộc tính | Điều kiện đạt |
