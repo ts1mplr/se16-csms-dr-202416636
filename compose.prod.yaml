@@ -14,6 +14,16 @@ services:
     depends_on:
       db:
         condition: service_healthy
+  gateway:
+    image: anhduclee/csms-gateway
+    environment:
+      GATEWAY_SECRET: ${GATEWAY_SECRET:?set GATEWAY_SECRET}
+      WEBHOOK_URL: http://backend:8000/api/wallet/webhook
+      RETURN_URL: ${RETURN_URL:-http://localhost:5173/profile}
+    ports:
+      - "8090:8090"
+    depends_on:
+      - backend
   frontend:
     image: anhduclee/csms-frontend
     ports:

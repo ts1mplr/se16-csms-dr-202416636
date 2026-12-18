@@ -16,12 +16,12 @@ async def get_reservation(
 
 
 async def has_overlap(
-    db: AsyncSession, charger_id: int, start_time: datetime, end_time: datetime
+    db: AsyncSession, charger_id: int, start_time: datetime, end_time: datetime, user_id: int
 ) -> bool:
     overlap = await db.scalar(
         select(Reservation.id)
         .where(
-            Reservation.charger_id == charger_id,
+            (Reservation.charger_id == charger_id) | (Reservation.user_id == user_id),
             Reservation.status == "booked",
             Reservation.start_time < end_time,
             Reservation.end_time > start_time,
@@ -60,75 +60,6 @@ async def get_next_booked(
         .order_by(Reservation.start_time)
         .limit(1)
     )
-
-
-async def has_active_user_reservation(
-    db: AsyncSession, user_id: int, charger_id: int, now: datetime
-) -> bool:
-    found = await db.scalar(
-        select(Reservation.id)
-        .where(
-            Reservation.user_id == user_id,
-            Reservation.charger_id == charger_id,
-            Reservation.status == "booked",
-            Reservation.end_time > now,
-        )
-        .limit(1)
-    )
-    return found is not None
-
-
-async def find_for_session(
-    db: AsyncSession, charger_id: int, user_id: int, session_start_time: datetime
-) -> Reservation | None:
-    """Tìm lượt đặt trước đang dùng của phiên sạc (khung giờ chứa hoặc gần nhất)."""
-    base = (
-        select(Reservation)
-        .where(
-            Reservation.charger_id == charger_id,
-            Reservation.user_id == user_id,
-            Reservation.status == "booked",
-        )
-        .order_by(Reservation.start_time)
-    )
-
-    containing = await db.scalar(
-        base.where(
-            Reservation.start_time <= session_start_time,
-            Reservation.end_time > session_start_time,
-        ).limit(1)
-    )
-    if containing is not None:
-        return containing
-
-    return await db.scalar(
-        base.where(
-            Reservation.start_time > session_start_time,
-            Reservation.end_time > session_start_time,
-        ).limit(1)
-    )
-
-
-async def get_next_blocking_for_session(
-    db: AsyncSession,
-    charger_id: int,
-    session_start_time: datetime,
-    session_user_id: int | None,
-    now: datetime,
-    *,
-    exclude_reservation_id: int | None = None,
-) -> Reservation | None:
-    """Lượt đặt kế tiếp của người khác đã tới giờ bắt đầu (UC-07)."""
-    stmt = select(Reservation).where(
-        Reservation.charger_id == charger_id,
-        Reservation.status == "booked",
-        Reservation.start_time <= now,
-        Reservation.start_time > session_start_time,
-        Reservation.user_id.is_distinct_from(session_user_id),
-    )
-    if exclude_reservation_id is not None:
-        stmt = stmt.where(Reservation.id != exclude_reservation_id)
-    return await db.scalar(stmt.order_by(Reservation.start_time).limit(1))
 
 
 async def list_active_reservations_for_chargers(
@@ -261,12 +192,9 @@ __all__ = [
     "count_booked_reservations",
     "count_reservations_for_chargers",
     "create_reservation",
-    "find_for_session",
-    "get_next_blocking_for_session",
     "get_next_booked",
     "get_reservation",
     "get_reservation_in_window",
-    "has_active_user_reservation",
     "has_overlap",
     "list_active_reservations_for_chargers",
     "list_all_reservations_with_details",

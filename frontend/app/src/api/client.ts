@@ -27,9 +27,8 @@ export function clearToken(): void {
 }
 
 interface RequestOptions {
-    method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+    method?: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH'
     body?: unknown
-    guestToken?: string | null
 }
 
 function safeJson(text: string): unknown {
@@ -64,9 +63,6 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     const token = getToken()
     if (token) {
         headers.Authorization = `Bearer ${token}`
-    }
-    if (options.guestToken) {
-        headers['X-Guest-Token'] = options.guestToken
     }
 
     const response = await fetch(`/api${path}`, {

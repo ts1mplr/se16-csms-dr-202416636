@@ -9,10 +9,12 @@ from ..db.session import Base
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
-        CheckConstraint("balance = TRUNC(balance)", name="ck_users_balance_integer"),
+        CheckConstraint("balance >= 0 AND bonus_seconds >= 0 AND paid_seconds BETWEEN 0 AND 17999", name="ck_users_balance_integer"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    bonus_seconds: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    paid_seconds: Mapped[int] = mapped_column(BigInteger, server_default="0")
     username: Mapped[str] = mapped_column(String(100), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     is_admin: Mapped[bool] = mapped_column(

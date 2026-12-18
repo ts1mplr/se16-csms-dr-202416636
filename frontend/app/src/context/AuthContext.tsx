@@ -64,11 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, [])
 
     const topUp = useCallback(async (amount: number) => {
-        const updated = await api<User>('/wallet/topup', {
+        const updated = await api<{ url: string }>('/wallet/topup', {
             method: 'POST',
             body: { amount },
         })
-        setUser(updated)
+        window.location.assign(updated.url)
     }, [])
 
     const value = useMemo<AuthContextValue>(

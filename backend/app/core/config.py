@@ -29,7 +29,8 @@ class Settings(BaseSettings):
     # Quy tắc nghiệp vụ có thể tinh chỉnh qua biến môi trường
     min_reservation_minutes: int = 15
     max_reservation_hours: int = 24
-    guest_block_minutes: int = 15
+    gateway_url: str = "http://localhost:8090"
+    gateway_secret: str = "local-demo-only"
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -32,7 +32,7 @@ export default function TopUpDialog({ open, onClose }: Props) {
         setMessage(null)
         try {
             await topUp(value)
-            setMessage(`Đã nạp ${formatVnd(value)} vào ví giả lập.`)
+            setMessage(`Đang chuyển đến cổng thanh toán…`)
         } catch (submitError) {
             setError(errorMessage(submitError))
         } finally {

@@ -28,7 +28,7 @@ function FlyToStation({ station }: { station: Station | null }) {
         if (id !== undefined && lat !== undefined && lon !== undefined) {
             map.stop()
             map.setView([lat, lon] as [number, number], Math.max(map.getZoom(), 15), {
-                animate: true,
+                animate: false,
             })
         }
     }, [map, id, lat, lon])

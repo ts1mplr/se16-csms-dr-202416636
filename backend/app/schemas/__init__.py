@@ -15,6 +15,8 @@ class UserOut(BaseModel):
     username: str
     is_admin: bool
     balance: float
+    paid_seconds: int
+    bonus_seconds: int
 
 
 class AuthResponse(BaseModel):
@@ -52,10 +54,10 @@ class ReservationBrief(BaseModel):
 class ActiveSessionBrief(BaseModel):
     id: int
     start_time: datetime
-    is_guest: bool
 
 
 class ChargerOut(BaseModel):
+    status_reason: str | None = None
     id: int
     code: str
     status: str
@@ -115,7 +117,7 @@ class SessionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    user_id: int | None
+    user_id: int
     charger_id: int
     start_time: datetime
     end_time: datetime | None
@@ -125,15 +127,26 @@ class SessionOut(BaseModel):
     charger_code: str | None = None
     station_address: str | None = None
     price_per_hour: float | None = None
-    guest_token: str | None = None
+    reservation_id: int | None
+    paid_seconds: int
+    used_bonus: int
+    earned_bonus: int
+    reason: str | None
+    refund_amount: float = 0
+    processed_at: datetime | None = None
+    deadline: datetime | None = None
 
 
 class PaymentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
-    session_id: int
-    user_id: int | None
+    session_id: int | None
+    reservation_id: int | None
+    kind: str
+    status: str
+    external_ref: str | None
+    user_id: int
     amount: float
     paid_at: datetime | None
     charger_code: str | None = None
@@ -146,7 +159,7 @@ class AdminStationIn(BaseModel):
     address: str = Field(min_length=3, max_length=255)
     lat: Decimal = Field(ge=Decimal("-90"), le=Decimal("90"))
     lon: Decimal = Field(ge=Decimal("-180"), le=Decimal("180"))
-    price_per_hour: Decimal = Field(gt=0, le=Decimal("100000000.00"))
+    price_per_hour: Decimal = Field(ge=1, le=Decimal("99999999"), decimal_places=0)
 
 
 class AdminChargerIn(BaseModel):
@@ -154,6 +167,7 @@ class AdminChargerIn(BaseModel):
 
 
 class ChargerStatusIn(BaseModel):
+    reason: str = Field(default="Điều chỉnh vận hành", min_length=1, max_length=255)
     status: Literal["available", "offline"]
 
 

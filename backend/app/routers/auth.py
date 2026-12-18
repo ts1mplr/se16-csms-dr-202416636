@@ -1,4 +1,4 @@
-"""Router xác thực & tài khoản: đăng ký, đăng nhập, đổi mật khẩu (UC-01)."""
+"""Router xác thực & tài khoản: đăng ký, đăng nhập, đổi mật khẩu."""
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.exc import IntegrityError

@@ -1,5 +1,3 @@
-import hashlib
-import hmac
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
@@ -30,32 +28,3 @@ def create_access_token(user_id: int) -> str:
 def decode_token(token: str) -> dict:
     """Raise jose.JWTError nếu token không hợp lệ/hết hạn."""
     return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-
-
-def _timestamp_token(value: datetime) -> str:
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc).strftime("%Y%m%d%H%M%S%f")
-
-
-def make_guest_token(session_id: int, start_time: datetime) -> str:
-    """Token stateless cho khách vãng lai, không cần thêm cột trong database."""
-    message = f"{session_id}:{_timestamp_token(start_time)}".encode()
-    return hmac.new(settings.jwt_secret.encode(), message, hashlib.sha256).hexdigest()
-
-
-def verify_guest_token(session_id: int, start_time: datetime, token: str | None) -> bool:
-    if not token:
-        return False
-    return hmac.compare_digest(make_guest_token(session_id, start_time), token)
-
-
-__all__ = [
-    "JWTError",
-    "create_access_token",
-    "decode_token",
-    "hash_password",
-    "make_guest_token",
-    "verify_guest_token",
-    "verify_password",
-]

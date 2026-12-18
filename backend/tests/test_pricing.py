@@ -12,10 +12,10 @@ from app.services.pricing import compute_amount, ensure_utc, money  # noqa: E402
 
 
 class PricingTests(unittest.TestCase):
-    def test_money_rounds_half_up_to_two_decimals(self) -> None:
+    def test_money_rounds_half_up_to_vnd(self) -> None:
         self.assertEqual(money("10000"), Decimal("10000.00"))
-        self.assertEqual(money("123.455"), Decimal("123.46"))
-        self.assertEqual(money("123.454"), Decimal("123.45"))
+        self.assertEqual(money("123.5"), Decimal("124"))
+        self.assertEqual(money("123.454"), Decimal("123"))
 
     def test_compute_amount_standard_durations(self) -> None:
         start = datetime(2026, 12, 13, 8, 0, 0, tzinfo=timezone.utc)

@@ -23,11 +23,13 @@ async def reconcile_charger(db: AsyncSession, charger: Charger) -> Charger:
     return charger
 
 
-async def set_offline(db: AsyncSession, charger_id: int) -> tuple[Charger, int, int]:
+async def set_offline(db: AsyncSession, charger_id: int, reason: str) -> tuple[Charger, int, int]:
     """UC-09: chuyển trụ sang offline trong đúng 1 transaction.
 
     Trả về ``(charger, số phiên bị ngắt, số lịch đặt được hoàn cọc)``.
     """
+    from .ticker import synchronize
+    await synchronize(db)
     charger = await db.scalar(
         select(Charger).where(Charger.id == charger_id).with_for_update()
     )
@@ -45,7 +47,7 @@ async def set_offline(db: AsyncSession, charger_id: int) -> tuple[Charger, int, 
             db, charger.id, for_update=True
         )
         if session is not None:
-            # Hoàn 100%: user không bị thu phí phiên, khách vãng lai không bị tính tiền.
+            refunded_reservations += int(session.reservation_id is not None)
             await settle_session(db, charger, session, now, free_of_charge=True)
             stopped_sessions = 1
 
@@ -58,25 +60,29 @@ async def set_offline(db: AsyncSession, charger_id: int) -> tuple[Charger, int, 
             )
             refund = FORCED_REFUND.refund(reservation.deposit_amount, 0)
             if account is not None:
-                account.balance = money(Decimal(account.balance) + refund)
+                queries.payments.record(db, account, "refund", refund, reservation_id=reservation.id)
             reservation.refund_amount = refund
-            reservation.status = "closed"
+            reservation.status = "fault"
             refunded_reservations += 1
 
+        charger.status_reason = reason
         charger.status = "offline"
 
     await db.refresh(charger)
     return charger, stopped_sessions, refunded_reservations
 
 
-async def set_available(db: AsyncSession, charger_id: int) -> Charger:
+async def set_available(db: AsyncSession, charger_id: int, reason: str) -> Charger:
     """Mở lại trụ (available) và đồng bộ trạng thái theo phiên sạc thực tế."""
+    from .ticker import synchronize
+    await synchronize(db)
     charger = await db.scalar(
         select(Charger).where(Charger.id == charger_id).with_for_update()
     )
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
     if charger.status == "offline":
+        charger.status_reason = reason
         charger.status = "available"
 
     async with transaction(db):

@@ -53,7 +53,7 @@ $(FRONTEND_DIR)/node_modules: $(FRONTEND_DIR)/package-lock.json
 	@cd $(FRONTEND_DIR) && npm ci
 
 # -------------------------------- Docker -----------------------------------
-docker: ## Build image và khởi động stack (db + backend + frontend)
+docker: ## Build image và khởi động stack (db + backend + gateway + frontend)
 	@test -f .env || cp .env.example .env
 	$(COMPOSE) build
 	$(COMPOSE) up -d
@@ -62,7 +62,7 @@ docker: ## Build image và khởi động stack (db + backend + frontend)
 		if curl -fsS http://localhost:8000/api/health >/dev/null 2>&1; then \
 			echo "    [OK] /api/health"; \
 			echo "    Frontend: http://localhost:5173"; \
-			echo "    API docs: http://localhost:8000/docs"; \
+			echo "    API docs: http://localhost:8000/api/docs"; \
 			exit 0; \
 		fi; \
 		sleep 2; \
@@ -85,3 +85,9 @@ clean: ## Dọn artefact build, venv và volume docker
 	rm -rf $(VENV) $(FRONTEND_DIR)/dist $(FRONTEND_DIR)/node_modules
 	find $(BACKEND_DIR) -type d -name __pycache__ -prune -exec rm -rf {} +
 	-$(COMPOSE) down -v
+
+.PHONY: test
+test: ## Chạy unit và tích hợp trên stack dev đang chạy
+	$(COMPOSE) exec -T backend python -m unittest discover -s tests
+	$(COMPOSE) exec -T backend python - < tests/smoke/test_csms_e2e.py
+	$(COMPOSE) exec -T backend python - < tests/smoke/gateway.py

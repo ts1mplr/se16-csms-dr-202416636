@@ -46,20 +46,5 @@ class RefundStrategyTests(unittest.TestCase):
         )
 
 
-class GuestTokenTests(unittest.TestCase):
-    def test_guest_token_roundtrip(self) -> None:
-        from app.security import make_guest_token, verify_guest_token
-
-        started = datetime(2026, 12, 14, 10, 0, 0, tzinfo=timezone.utc)
-        token = make_guest_token(42, started)
-
-        self.assertTrue(verify_guest_token(42, started, token))
-        self.assertFalse(verify_guest_token(42, started, "sai-token"))
-        self.assertFalse(verify_guest_token(42, started, None))
-        self.assertFalse(
-            verify_guest_token(42, started + timedelta(minutes=1), token)
-        )
-
-
 if __name__ == "__main__":
     unittest.main()

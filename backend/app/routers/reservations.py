@@ -1,4 +1,4 @@
-"""Router đặt trước khung giờ: tạo, xem và huỷ lịch (UC-03, UC-04)."""
+"""Router đặt trước khung giờ: tạo, xem và huỷ lịch."""
 
 from fastapi import APIRouter
 

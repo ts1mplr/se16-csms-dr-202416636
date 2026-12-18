@@ -80,10 +80,12 @@ app.add_middleware(
 for api_router in (
     auth.router,
     wallet.router,
+    wallet.rewards,
     stations.router,
     reservations.router,
     sessions.router,
     admin.router,
+    admin.operations,
 ):
     app.include_router(api_router)
 

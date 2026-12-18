@@ -1,3 +1,5 @@
+> Hồ sơ lịch sử của bản trước khi thiết kế lại. Xem [đặc tả hiện hành](README.md) và [kết quả kiểm thử mới](test-report.md).
+
 # Báo cáo Mức độ Hoàn thành Sprint 2 (theo User Story / PBI) — CSMS
 
 Tài liệu tổng hợp tiến độ và trạng thái hoàn thành các hạng mục công việc (Product Backlog Items / User Stories) thuộc **Sprint 2** của dự án **Hệ thống Quản lý Trạm Sạc Xe Điện (CSMS)**.

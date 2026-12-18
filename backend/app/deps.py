@@ -24,7 +24,7 @@ async def get_optional_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     db: DbSession,
 ) -> User | None:
-    """Trả về user nếu có Bearer token hợp lệ, ngược lại None (khách vãng lai)."""
+    """Trả về user nếu có Bearer token hợp lệ, ngược lại None."""
     if credentials is None or not credentials.credentials:
         return None
     try:

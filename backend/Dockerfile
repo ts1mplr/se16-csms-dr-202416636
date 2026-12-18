@@ -7,5 +7,6 @@ COPY alembic.ini .
 COPY alembic ./alembic
 COPY db ./db
 COPY app ./app
+COPY tests ./tests
 EXPOSE 8000
 CMD ["fastapi", "run", "app/main.py"]

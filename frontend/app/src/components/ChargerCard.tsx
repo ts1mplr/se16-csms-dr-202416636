@@ -38,7 +38,7 @@ export default function ChargerCard({
             {charger.active_session && (
                 <p className="mt-2 text-xs text-amber-600">
                     Phiên bắt đầu lúc {formatTime(charger.active_session.start_time)}
-                    {charger.active_session.is_guest ? ' · khách vãng lai' : ''}
+
                 </p>
             )}
 
@@ -55,6 +55,9 @@ export default function ChargerCard({
                 </div>
             )}
 
+            {charger.next_reservation && !charger.reserved_now && (
+                <p className="mt-2 text-sm text-sky-700">Bàn giao lúc {formatTime(charger.next_reservation.start_time)}</p>
+            )}
             {charger.reserved_now && !isMine && !charger.is_charging && (
                 <p className="mt-2 text-xs text-sky-700">
                     Trụ đang được giữ cho người đặt trước, người khác không thể bắt đầu sạc.
@@ -79,7 +82,7 @@ export default function ChargerCard({
                             disabled={busy}
                             className="rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
                         >
-                            Bắt đầu sạc
+                            {isLoggedIn ? 'Bắt đầu sạc' : 'Đăng nhập để sạc'}
                         </button>
                     )
                 )}
@@ -95,7 +98,7 @@ export default function ChargerCard({
 
                 {!isLoggedIn && (
                     <p className="w-full text-xs text-slate-500">
-                        Đặt trước cần đăng nhập. Khách vãng lai vẫn có thể bắt đầu sạc nếu trụ trống.
+                        Đăng nhập để sạc ngay hoặc đặt trước.
                     </p>
                 )}
             </div>

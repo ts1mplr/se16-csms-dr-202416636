@@ -60,41 +60,6 @@ async def list_charging(db: AsyncSession) -> list[ChargingSession]:
     return list(result.all())
 
 
-async def list_expired_charging(
-    db: AsyncSession, started_before_or_at: datetime
-) -> list[ChargingSession]:
-    result = await db.scalars(
-        select(ChargingSession).where(
-            ChargingSession.status == "charging",
-            ChargingSession.start_time <= started_before_or_at,
-        )
-    )
-    return list(result.all())
-
-
-async def has_attended_reservation(
-    db: AsyncSession,
-    charger_id: int,
-    user_id: int,
-    window_start: datetime,
-    window_end: datetime,
-) -> bool:
-    count = await db.scalar(
-        select(func.count())
-        .select_from(ChargingSession)
-        .where(
-            ChargingSession.charger_id == charger_id,
-            ChargingSession.user_id == user_id,
-            ChargingSession.start_time < window_end,
-            or_(
-                ChargingSession.end_time.is_(None),
-                ChargingSession.end_time > window_start,
-            ),
-        )
-    )
-    return bool(count)
-
-
 async def list_user_sessions_with_details(
     db: AsyncSession, user_id: int
 ) -> list[tuple[ChargingSession, str, str, Decimal, int]]:
@@ -165,11 +130,14 @@ async def create_session(
     charger_id: int,
     start_time: datetime,
     *,
-    user_id: int | None = None,
+    user_id: int,
+    price_per_hour: Decimal,
+    reservation_id: int | None,
     total_amount: Decimal = Decimal("0.00"),
     status: str = "charging",
 ) -> ChargingSession:
     session = ChargingSession(
+        price_per_hour=price_per_hour, reservation_id=reservation_id,
         user_id=user_id,
         charger_id=charger_id,
         start_time=start_time,
@@ -187,10 +155,8 @@ __all__ = [
     "get_active_by_charger",
     "get_session",
     "has_active_by_charger",
-    "has_attended_reservation",
     "list_active_by_chargers",
     "list_all_sessions_with_details",
     "list_charging",
-    "list_expired_charging",
     "list_user_sessions_with_details",
 ]

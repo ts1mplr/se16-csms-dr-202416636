@@ -1,3 +1,4 @@
+import { describePayment } from '../lib/ledger'
 import { useCallback, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api, errorMessage } from '../api/client'
@@ -5,11 +6,14 @@ import type { Payment, Reservation, SessionInfo } from '../api/types'
 import TopUpDialog from '../components/TopUpDialog'
 import { useAuth } from '../context/AuthContext'
 import { usePolling } from '../hooks/usePolling'
-import { formatDateTime, formatVnd } from '../lib/format'
+import { formatDateTime, formatDuration, formatVnd } from '../lib/format'
 
 const STATUS_LABEL: Record<string, string> = {
     booked: 'Đang giữ chỗ',
     closed: 'Đã đóng',
+    cancelled: 'Đã hủy',
+    no_show: 'Vắng mặt',
+    fault: 'Sự cố',
     charging: 'Đang sạc',
     completed: 'Hoàn tất',
 }
@@ -54,25 +58,24 @@ export default function ProfilePage() {
             setReservations(reservationList)
             setSessions(sessionList)
             setPayments(paymentList)
+            await refresh()
             setError(null)
         } catch (loadError) {
             setError(errorMessage(loadError))
         }
-    }, [])
+    }, [refresh])
 
     usePolling(load, 15000)
 
     if (!user) return null
 
     const cancelReservation = async (reservation: Reservation) => {
-        if (
-            !window.confirm(
-                `Huỷ lịch đặt trụ ${reservation.charger_code ?? ''}? Tiền hoàn phụ thuộc thời điểm huỷ ` +
-                '(≥ 1 giờ: 100%, dưới 1 giờ: 50%).',
-            )
-        ) {
-            return
-        }
+        const now = Date.now()
+        const remaining = Date.parse(reservation.start_time) - now
+        const refund = remaining <= 0 ? 0 : Math.round(reservation.deposit_amount * (remaining >= 3600000 ? 1 : 0.5))
+        if (!window.confirm('Hủy lịch trụ ' + reservation.charger_code + ' lúc ' + formatDateTime(reservation.start_time)
+            + '? Xác nhận lúc ' + new Date(now).toLocaleString('vi-VN') + '. Dự kiến hoàn ' + formatVnd(refund)
+            + ' theo giờ máy chủ khi nhận yêu cầu.')) return
         setBusyId(reservation.id)
         setError(null)
         try {
@@ -95,6 +98,7 @@ export default function ProfilePage() {
                     <p className="mt-1 text-sm text-sky-100">
                         Số dư ví giả lập:{' '}
                         <span className="text-lg font-bold text-white">{formatVnd(user.balance)}</span>
+                        <p className="text-sm">Thưởng còn {formatDuration(user.bonus_seconds)} · Đã tích {formatDuration(user.paid_seconds)} / 5 giờ</p>
                     </p>
                 </div>
                 <button
@@ -189,7 +193,9 @@ export default function ProfilePage() {
                                         </td>
                                         <td className="py-2 pr-4 text-slate-600">{formatDateTime(session.start_time)}</td>
                                         <td className="py-2 pr-4 text-slate-600">{formatDateTime(session.end_time)}</td>
-                                        <td className="py-2 pr-4 font-medium">{formatVnd(session.total_amount)}</td>
+                                        <td className="py-2 pr-4 font-medium">{formatVnd(session.total_amount)}
+                                            <p className="text-xs">{session.reason === 'fault' ? 'Miễn phí do sự cố' :
+                                                'Thực trả ' + formatDuration(session.paid_seconds) + ' · Dùng thưởng ' + formatDuration(session.used_bonus) + ' · Nhận ' + formatDuration(session.earned_bonus)}</p></td>
                                         <td className="py-2">
                                             <StatusPill status={session.status} />
                                         </td>
@@ -220,10 +226,10 @@ export default function ProfilePage() {
                                     <tr key={payment.id}>
                                         <td className="py-2 pr-4 text-slate-600">{formatDateTime(payment.paid_at)}</td>
                                         <td className="py-2 pr-4">
-                                            <p className="font-medium text-slate-800">{payment.charger_code}</p>
-                                            <p className="text-xs text-slate-500">{payment.station_address}</p>
+                                            <p className="font-medium text-slate-800">{describePayment(payment)}</p>
+                                            <p className="text-xs text-slate-500">{payment.station_address ?? ''}</p>
                                         </td>
-                                        <td className="py-2 pr-4 text-slate-500">#{payment.session_id}</td>
+                                        <td className="py-2 pr-4 text-slate-500">{payment.session_id ?? '—'}</td>
                                         <td className="py-2 text-right font-medium">{formatVnd(payment.amount)}</td>
                                     </tr>
                                 ))}

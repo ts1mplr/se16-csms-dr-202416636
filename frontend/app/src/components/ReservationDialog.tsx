@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Charger, Reservation, Station } from '../api/types'
 import { useAuth } from '../context/AuthContext'
-import { formatVnd, roundUpToNextHalfHour, toDateTimeInputValue } from '../lib/format'
+import { formatDuration, formatVnd, roundUpToNextHalfHour, toDateTimeInputValue } from '../lib/format'
 
 interface Props {
     charger: Charger | null
@@ -13,7 +13,7 @@ interface Props {
 }
 
 export default function ReservationDialog({ charger, station, onClose, onCreated }: Props) {
-    const { refresh } = useAuth()
+    const { refresh, user } = useAuth()
     const [start, setStart] = useState('')
     const [end, setEnd] = useState('')
     const [busy, setBusy] = useState(false)
@@ -123,7 +123,7 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
                             <span className="font-semibold text-slate-800">{formatVnd(deposit)}</span>
                         </div>
                         <p className="mt-2 text-xs text-slate-500">
-                            Cọc được trừ ngay khi đặt. Huỷ trước giờ bắt đầu ≥ 1 giờ hoàn 100%, dưới 1 giờ hoàn 50%.
+                            Thưởng còn {formatDuration(user?.bonus_seconds ?? 0)}. Cọc được trừ đủ ngay khi đặt, thưởng áp dụng khi chốt phiên. Huỷ trước giờ bắt đầu ≥ 1 giờ hoàn 100%, dưới 1 giờ hoàn 50%.
                         </p>
                     </div>
 

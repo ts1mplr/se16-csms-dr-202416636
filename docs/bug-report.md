@@ -1,3 +1,5 @@
+> Hồ sơ lịch sử của bản trước khi thiết kế lại. Xem [đặc tả hiện hành](README.md) và [kết quả kiểm thử mới](test-report.md).
+
 # Bug Report — Báo cáo lỗi CSMS
 
 Tài liệu này tổng hợp ba vấn đề về tính phí sạc, hoàn tiền cọc và giờ đặt mặc định của CSMS (dòng 24 của checklist bàn giao). Mỗi mục ghi rõ cách tái hiện, mức độ ảnh hưởng và hướng xử lý.

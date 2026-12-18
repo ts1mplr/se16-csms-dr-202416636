@@ -143,15 +143,20 @@ async def seed_all(db) -> None:
                 continue
             seen_usernames.add(username)
             if not await queries.users.username_exists(db, username):
-                await queries.users.create_user(
+                account_row = await queries.users.create_user(
                     db,
                     username=username,
                     password_hash=hash_password(account["password"]),
                     is_admin=account["is_admin"],
-                    balance=account["balance"],
+                    balance=Decimal(0),
                 )
+                await db.flush()
+                queries.payments.record(db, account_row, "opening", account["balance"])
         await db.flush()
 
+        # Preserve operator edits and deletions across restarts.
+        if await queries.stations.count_stations(db):
+            return
         for spec in SEED_STATIONS:
             station: Station | None = await queries.stations.get_station_by_address(
                 db, spec["address"]

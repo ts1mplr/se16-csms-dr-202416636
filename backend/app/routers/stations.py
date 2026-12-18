@@ -1,5 +1,6 @@
-"""Router công khai: bản đồ trạm sạc và tìm kiếm theo địa chỉ (UC-02)."""
+"""Router công khai: bản đồ trạm sạc và tìm kiếm theo địa chỉ."""
 
+from math import cos, radians, sin
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -15,9 +16,17 @@ router = APIRouter(prefix="/api/stations", tags=["stations"])
 @router.get("", response_model=list[StationOut])
 async def list_stations(
     db: DbSession,
+    lat: float | None = Query(None, ge=-90, le=90),
+    lon: float | None = Query(None, ge=-180, le=180),
     q: Annotated[str | None, Query(max_length=255)] = None,
 ) -> list[StationOut]:
-    return await station_service.list_station_outputs(db, q)
+    if (lat is None) != (lon is None):
+        raise HTTPException(422, "Cần cả vĩ độ và kinh độ.")
+    stations = await station_service.list_station_outputs(db, q)
+    if lat is not None:
+        stations.sort(key=lambda s: sin(radians(s.lat - lat) / 2) ** 2
+                      + cos(radians(lat)) * cos(radians(s.lat)) * sin(radians(s.lon - lon) / 2) ** 2)
+    return stations
 
 
 @router.get("/{station_id}", response_model=StationDetailOut)

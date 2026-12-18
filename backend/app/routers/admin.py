@@ -1,4 +1,4 @@
-"""Router quản trị: thống kê, CRUD trạm/trụ, đổi trạng thái & lịch sử (UC-09)."""
+"""Router quản trị: thống kê, CRUD trạm/trụ, đổi trạng thái & lịch sử."""
 
 from typing import Any
 
@@ -22,6 +22,7 @@ from ..schemas import (
 from ..services import charger_service, station_service
 from ..services.pricing import money
 
+operations = APIRouter(prefix="/api", tags=["admin"])
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 
@@ -189,14 +190,15 @@ async def delete_charger(charger_id: int, db: DbSession, _admin: CurrentAdmin) -
         await db.delete(charger)
 
 
+@operations.patch("/chargers/{charger_id}")
 @router.post("/chargers/{charger_id}/status", response_model=dict[str, Any])
 async def change_charger_status(
     charger_id: int, payload: ChargerStatusIn, db: DbSession, _admin: CurrentAdmin
 ) -> dict[str, Any]:
     if payload.status == "offline":
-        charger, stopped, refunded = await charger_service.set_offline(db, charger_id)
+        charger, stopped, refunded = await charger_service.set_offline(db, charger_id, payload.reason)
     else:
-        charger: Charger = await charger_service.set_available(db, charger_id)
+        charger: Charger = await charger_service.set_available(db, charger_id, payload.reason)
         stopped, refunded = 0, 0
 
     return {
@@ -219,7 +221,7 @@ async def list_sessions(
             update={
                 "charger_code": code,
                 "station_address": address,
-                "price_per_hour": float(price),
+                "price_per_hour": float(session.price_per_hour),
             }
         )
         for session, code, address, price in rows

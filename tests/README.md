@@ -1,21 +1,17 @@
-# Thư mục kiểm thử (`tests/`)
+# Chạy kiểm thử
 
-Thư mục này chứa bộ kiểm thử tự động thực thi trực tiếp trên backend FastAPI và PostgreSQL thật. Tài liệu tổng quan kiểm thử xem tại [`docs/test-overview.md`](../docs/test-overview.md) và báo cáo kết quả chạy xem tại [`docs/test-execution-report.md`](../docs/test-execution-report.md).
+Từ gốc repo, sau khi docker compose up -d --build và API sẵn sàng, dùng PowerShell 7.
 
-## Cấu trúc
+~~~powershell
+docker compose exec -T backend python -m unittest discover -s tests
+Get-Content -Raw -Encoding UTF8 tests/smoke/test_csms_e2e.py | docker compose exec -T backend python -
+Get-Content -Raw -Encoding UTF8 tests/smoke/gateway.py | docker compose exec -T backend python -
+~~~
 
-- `tests/smoke/test_csms_e2e.py`: kiểm thử đơn vị hàm tính tiền (`pricing.py`) và kiểm thử tích hợp qua HTTP API (`httpx.AsyncClient` + ASGI `lifespan`) cho các luồng Auth, Wallet, Stations, Reservations, Sessions (User & Guest), và Admin.
+Trên Linux dùng make test. Tệp test_csms_e2e.py tạo schema riêng, cố định đồng hồ dịch vụ và dọn schema khi kết thúc. gateway.py dùng HTTP qua Nginx và cổng thật của môi trường giả lập, tạo một tài khoản ngẫu nhiên cùng ba lệnh nạp trong database dev. Chỉ chạy trên dev. Mỗi tiến trình phải thoát với mã 0.
 
-## Cách chạy
+[Điều kiện nghiệm thu](../docs/functional-test-cases.md) · [Kiểm tra UI](ui-test-cases.md)
 
-Yêu cầu: Python 3.12, đã cài dependencies trong `backend/requirements.txt` cùng `pytest` và `httpx`, và có sẵn PostgreSQL trống (ví dụ container Postgres ở cổng `5433`).
+## Trình duyệt
 
-```bash
-cd backend
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt pytest httpx
-
-DATABASE_URL="postgresql+asyncpg://csms:csms@localhost:5433/csms" \
-ADMIN_PASSWORD="123456" \
-  .venv/bin/pytest ../tests/smoke/test_csms_e2e.py -v
-```
+Cài Playwright cho Python và Microsoft Edge. Dùng python tests/smoke/browser_ui.py trên stack dev với tài khoản mẫu user, trụ Hồ Tây rảnh và không có phiên đang chạy. Kiểm thử tạo phiên thật trên dev và một lệnh nạp bị hủy. Trình duyệt chạy với hồ sơ tạm.

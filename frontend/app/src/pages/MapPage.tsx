@@ -7,7 +7,6 @@ import ReservationDialog from '../components/ReservationDialog'
 import StationMap from '../components/StationMap'
 import { useAuth } from '../context/AuthContext'
 import { usePolling } from '../hooks/usePolling'
-import { loadActiveSession, saveActiveSession } from '../lib/activeSession'
 import type { StoredSession } from '../lib/activeSession'
 import { formatDuration, formatTime, formatVnd } from '../lib/format'
 
@@ -21,13 +20,14 @@ export default function MapPage() {
     const navigate = useNavigate()
 
     const [stations, setStations] = useState<Station[]>([])
+    const [coords, setCoords] = useState<GeolocationCoordinates | null>(null)
     const [query, setQuery] = useState('')
     const [selectedId, setSelectedId] = useState<number | null>(null)
     const [detail, setDetail] = useState<StationDetail | null>(null)
     const [flash, setFlash] = useState<Flash | null>(null)
     const [busyCharger, setBusyCharger] = useState<number | null>(null)
     const [reserveTarget, setReserveTarget] = useState<Charger | null>(null)
-    const [active, setActive] = useState<StoredSession | null>(() => loadActiveSession())
+    const [active, setActive] = useState<StoredSession | null>(null)
     const [bill, setBill] = useState<SessionInfo | null>(null)
     const [now, setNow] = useState(() => Date.now())
 
@@ -44,20 +44,19 @@ export default function MapPage() {
 
     const fetchStations = useCallback(async () => {
         try {
-            const suffix = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''
+            let suffix = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''
+            if (coords) suffix += (suffix ? '&' : '?') + 'lat=' + coords.latitude + '&lon=' + coords.longitude
             const data = await api<Station[]>(`/stations${suffix}`)
             setStations(data)
         } catch (error) {
             setFlash({ kind: 'error', text: errorMessage(error) })
         }
-    }, [query])
+    }, [query, coords])
 
     useEffect(() => {
         if (!user) {
-            if (active && !active.isGuest) {
-                saveActiveSession(null)
-                setActive(null)
-            }
+            setActive(null)
+            setBill(null)
             return
         }
         let cancelled = false
@@ -74,9 +73,7 @@ export default function MapPage() {
                         stationAddress: current.station_address ?? '',
                         startTime: current.start_time,
                         pricePerHour: current.price_per_hour ?? 0,
-                        isGuest: false,
                     }
-                    saveActiveSession(stored)
                     setActive(stored)
                 }
             })
@@ -84,7 +81,7 @@ export default function MapPage() {
         return () => {
             cancelled = true
         }
-    }, [user])
+    }, [user?.id])
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -104,21 +101,6 @@ export default function MapPage() {
             const data = await api<StationDetail>(`/stations/${selectedId}`)
             setDetail(data)
 
-            const stored = loadActiveSession()
-            if (stored) {
-                const charger = data.chargers.find((item) => item.id === stored.chargerId)
-                if (charger && charger.active_session === null) {
-                    saveActiveSession(null)
-                    setActive(null)
-                    try {
-                        const finished = await api<SessionInfo>(`/sessions/${stored.id}`)
-                        setBill(finished)
-                        await refresh()
-                    } catch {
-                        setFlash({ kind: 'error', text: 'Phiên sạc đã kết thúc hoặc không còn tồn tại.' })
-                    }
-                }
-            }
         } catch (error) {
             setFlash({ kind: 'error', text: errorMessage(error) })
         }
@@ -131,14 +113,32 @@ export default function MapPage() {
         return stations.find((station) => station.id === selectedId) ?? detail?.station ?? null
     }, [selectedId, stations, detail])
 
+    const [deadline, setDeadline] = useState<string | null>(null)
+    const checkSession = useCallback(async () => {
+        if (!active || !user) return
+        try {
+            const info = await api<SessionInfo>('/sessions/' + active.id)
+            setDeadline(info.deadline)
+            if (info.status === 'completed') {
+                setBill(info)
+                setActive(null)
+                await refresh()
+            }
+        } catch (error) {
+            setFlash({ kind: 'error', text: errorMessage(error) })
+        }
+    }, [active, user, refresh])
+    usePolling(checkSession, 3000, Boolean(active && user))
+
     const activeElapsedSeconds = active
         ? (now - new Date(active.startTime).getTime()) / 1000
         : 0
     const activeEstimate = active
-        ? Math.max(0, (activeElapsedSeconds / 3600) * active.pricePerHour)
+        ? Math.max(0, ((activeElapsedSeconds - (user?.bonus_seconds ?? 0)) / 3600) * active.pricePerHour)
         : 0
 
     const handleStart = async (charger: Charger) => {
+        if (!user) return navigate("/login")
         if (active) {
             setFlash({
                 kind: 'error',
@@ -160,15 +160,14 @@ export default function MapPage() {
                 stationAddress: session.station_address ?? selectedStation?.address ?? '',
                 startTime: session.start_time,
                 pricePerHour: session.price_per_hour ?? selectedStation?.price_per_hour ?? 0,
-                isGuest: session.user_id === null,
-                guestToken: session.guest_token ?? undefined,
             }
-            saveActiveSession(stored)
+            setDeadline(session.deadline)
             setActive(stored)
             setFlash({ kind: 'success', text: 'Đã bắt đầu phiên sạc.' })
             await fetchDetail()
         } catch (error) {
             setFlash({ kind: 'error', text: errorMessage(error) })
+            await fetchDetail()
         } finally {
             setBusyCharger(null)
         }
@@ -180,19 +179,16 @@ export default function MapPage() {
         try {
             const session = await api<SessionInfo>(`/sessions/${active.id}/stop`, {
                 method: 'POST',
-                guestToken: active.guestToken,
             })
-            saveActiveSession(null)
             setActive(null)
             setBill(session)
             await refresh()
             await fetchDetail()
         } catch (error) {
             if (error instanceof ApiError && error.status === 409) {
-                // Phiên đã bị hệ thống tự ngắt (UC-07) — lấy hoá đơn và dọn trạng thái local.
+                // Phiên đã bị hệ thống tự ngắt (UC05) — lấy hoá đơn và dọn trạng thái local.
                 try {
                     const finished = await api<SessionInfo>(`/sessions/${active.id}`)
-                    saveActiveSession(null)
                     setActive(null)
                     setBill(finished)
                     await refresh()
@@ -258,20 +254,27 @@ export default function MapPage() {
                             className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-sky-500 focus:outline-none"
                         />
                     </label>
+                    <button className="mt-2 text-sm text-sky-700" onClick={() => {
+                        if (coords) return setCoords(null)
+                        if (!navigator.geolocation) return window.alert('Trình duyệt không hỗ trợ định vị.')
+                        navigator.geolocation.getCurrentPosition(p => {
+                            setSelectedId(null)
+                            setCoords(p.coords)
+                        }, () => window.alert('Không xác định được vị trí. Hãy tìm theo địa chỉ.'))
+                    }}>{coords ? 'Bỏ sắp xếp theo vị trí' : 'Tìm trạm gần tôi'}</button>
 
                     {active && (
                         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
                             <div className="flex items-center justify-between">
                                 <p className="text-sm font-semibold text-amber-800">
                                     ⚡ Đang sạc · Trụ {active.chargerCode}
-                                    {active.isGuest ? ' (khách)' : ''}
                                 </p>
                                 <span className="rounded-md bg-white px-2 py-0.5 font-mono text-sm text-amber-700">
                                     {formatDuration(activeElapsedSeconds)}
                                 </span>
                             </div>
                             <p className="mt-1 text-xs text-amber-700">
-                                {active.stationAddress} · tạm tính {formatVnd(activeEstimate)}
+                                {active.stationAddress} · tạm tính {formatVnd(activeEstimate)} {deadline && (" · Dự kiến dừng " + formatTime(deadline))}
                             </p>
                             <div className="mt-2 flex gap-2">
                                 <button
@@ -357,11 +360,11 @@ export default function MapPage() {
                             )}
                             {!user && (
                                 <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">
-                                    Bạn đang là khách vãng lai — có thể bắt đầu sạc ngay trên trụ trống.{' '}
+                                    Bạn đang xem lịch trụ.{' '}
                                     <Link to="/login" className="font-medium text-sky-600">
                                         Đăng nhập
                                     </Link>{' '}
-                                    để đặt trước và thanh toán bằng ví.
+                                    để bắt đầu sạc hoặc đặt trước.
                                 </p>
                             )}
                         </div>
@@ -400,7 +403,7 @@ export default function MapPage() {
                             </div>
                             <div className="flex justify-between border-t border-slate-200 pt-2 text-base">
                                 <dt className="font-medium text-slate-600">Tổng tiền</dt>
-                                <dd className="font-bold text-slate-900">{formatVnd(bill.total_amount)}</dd>
+                                <dd className="font-bold text-slate-900">{formatVnd(bill.total_amount)} · Hoàn {formatVnd(bill.refund_amount)}<br />{bill.reason === "fault" ? "Sự cố · Miễn phí và bảo toàn thưởng" : "Thưởng đã dùng " + formatDuration(bill.used_bonus) + " · Nhận " + formatDuration(bill.earned_bonus)}</dd>
                             </div>
                         </dl>
                         <button

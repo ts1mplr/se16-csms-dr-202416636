@@ -34,7 +34,7 @@ def normalize_vi(text: str) -> str:
     return without_marks.replace("đ", "d")
 
 
-def station_to_out(station: Station, chargers: list[Charger]) -> StationOut:
+def station_to_out(station: Station, chargers: list[Charger], held: set[int] | None = None) -> StationOut:
     return StationOut(
         id=station.id,
         address=station.address,
@@ -42,7 +42,7 @@ def station_to_out(station: Station, chargers: list[Charger]) -> StationOut:
         lon=float(station.lon),
         price_per_hour=float(station.price_per_hour),
         charger_count=len(chargers),
-        available_count=sum(1 for c in chargers if c.status == "available"),
+        available_count=sum(1 for c in chargers if c.status == "available" and not (held and c.id in held)),
         charging_count=sum(1 for c in chargers if c.status == "charging"),
     )
 
@@ -58,6 +58,7 @@ def charger_to_out(
     return ChargerOut(
         id=charger.id,
         code=charger.code,
+        status_reason=charger.status_reason,
         status=charger.status,
         is_charging=active_session is not None,
         reserved_now=reserved_now,
@@ -78,7 +79,6 @@ def charger_to_out(
             ActiveSessionBrief(
                 id=active_session.id,
                 start_time=active_session.start_time,
-                is_guest=active_session.user_id is None,
             )
             if active_session is not None
             else None
@@ -110,7 +110,8 @@ async def build_station_detail(
             reservations_map.setdefault(reservation.charger_id, []).append(reservation)
 
     return StationDetailOut(
-        station=station_to_out(station, chargers),
+        station=station_to_out(station, chargers, {cid for cid, slots in reservations_map.items()
+                                                    if any(s.start_time <= now for s in slots)}),
         chargers=[
             charger_to_out(
                 charger,
@@ -137,12 +138,17 @@ async def list_station_outputs(
     chargers = await queries.chargers.list_chargers_by_station_ids(
         db, [station.id for station in stations]
     )
+    now = utcnow()
+    slots = await queries.reservations.list_active_reservations_for_chargers(
+        db, [charger.id for charger in chargers], now
+    )
+    held = {slot.charger_id for slot in slots if slot.start_time <= now}
     by_station: dict[int, list[Charger]] = {}
     for charger in chargers:
         by_station.setdefault(charger.station_id, []).append(charger)
 
     return [
-        station_to_out(station, by_station.get(station.id, [])) for station in stations
+        station_to_out(station, by_station.get(station.id, []), held) for station in stations
     ]
 
 

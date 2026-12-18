@@ -12,6 +12,7 @@ class Charger(Base):
         BigInteger, ForeignKey("stations.id", ondelete="CASCADE"), nullable=False
     )
     code: Mapped[str] = mapped_column(String(50), nullable=False)
+    status_reason: Mapped[str | None] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(
         String(20), nullable=False, default="available", server_default=text("'available'")
     )

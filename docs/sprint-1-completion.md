@@ -1,3 +1,5 @@
+> Hồ sơ lịch sử của bản trước khi thiết kế lại. Xem [đặc tả hiện hành](README.md) và [kết quả kiểm thử mới](test-report.md).
+
 # Sprint 1 — Mức độ hoàn thành
 
 **Checklist dòng 41 · Dự án CSMS**

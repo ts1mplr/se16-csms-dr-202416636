@@ -5,10 +5,10 @@ truy vấn hay khởi tạo thực thể phức tạp. Mọi truy vấn nằm �
 """
 
 from .charger import Charger
-from .payment import Payment
+from .payment import Transaction
 from .reservation import Reservation
 from .session import ChargingSession
 from .station import Station
 from .user import User
 
-__all__ = ["Charger", "ChargingSession", "Payment", "Reservation", "Station", "User"]
+__all__ = ["Charger", "ChargingSession", "Transaction", "Reservation", "Station", "User"]

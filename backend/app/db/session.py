@@ -40,6 +40,7 @@ async def create_all() -> None:
     from .. import models  # noqa: F401
 
     async with engine.begin() as conn:
+        await conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS btree_gist")
         await conn.run_sync(Base.metadata.create_all)
 
 

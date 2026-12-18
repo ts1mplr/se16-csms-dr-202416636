@@ -1,4 +1,5 @@
 stages:
+  - test
   - build
   - deploy
 
@@ -6,10 +7,24 @@ variables:
   DOCKER_TLS_CERTDIR: ""
   DOCKERHUB_USER: anhduclee
   BACKEND_IMAGE: anhduclee/csms-backend
+  GATEWAY_IMAGE: anhduclee/csms-gateway
   FRONTEND_IMAGE: anhduclee/csms-frontend
   VPS_USER: admin
   VPS_HOST: 13.250.125.121
   DEPLOY_PATH: /opt/csms
+
+test-dev:
+  stage: test
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  script:
+    - cp .env.example .env
+    - docker compose up -d --build
+    - docker compose exec -T backend python -c "import httpx,time; assert any((time.sleep(1) or httpx.get('http://frontend/api/health').is_success) for _ in range(30))"
+    - docker compose exec -T backend python -m unittest discover -s tests
+    - docker compose exec -T backend python - < tests/smoke/test_csms_e2e.py
+    - docker compose exec -T backend python - < tests/smoke/gateway.py
 
 build-backend:
   stage: build
@@ -36,6 +51,19 @@ build-frontend:
   script:
     - docker build -t $FRONTEND_IMAGE:$CI_COMMIT_SHORT_SHA -t $FRONTEND_IMAGE:latest frontend
     - docker push --all-tags $FRONTEND_IMAGE
+
+build-gateway:
+  stage: build
+  image: docker:28-cli
+  services:
+    - docker:28-dind
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  before_script:
+    - echo "$DOCKERHUB_PASSWORD" | docker login -u "$DOCKERHUB_USER" --password-stdin
+  script:
+    - docker build -t $GATEWAY_IMAGE:$CI_COMMIT_SHORT_SHA -t $GATEWAY_IMAGE:latest gateway
+    - docker push --all-tags $GATEWAY_IMAGE
 
 deploy:
   stage: deploy

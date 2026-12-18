@@ -319,7 +319,7 @@ function Invoke-Docker {
             Write-Ok 'GET /api/health -> {"status":"ok"}'
             Write-Host ''
             Write-Host '    Frontend : http://localhost:5173'
-            Write-Host '    API docs : http://localhost:8000/docs'
+            Write-Host '    API docs : http://localhost:8000/api/docs'
         }
         else {
             Write-Fail 'Backend không trả lời /api/health sau 60 giây.'

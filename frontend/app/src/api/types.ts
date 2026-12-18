@@ -3,6 +3,8 @@ export interface User {
     username: string
     is_admin: boolean
     balance: number
+    bonus_seconds: number
+    paid_seconds: number
 }
 
 export interface AuthResponse {
@@ -33,12 +35,12 @@ export interface ReservationBrief {
 export interface ActiveSessionBrief {
     id: number
     start_time: string
-    is_guest: boolean
 }
 
 export interface Charger {
     id: number
     code: string
+    status_reason: string | null
     status: ChargerStatus
     is_charging: boolean
     reserved_now: boolean
@@ -60,14 +62,14 @@ export interface Reservation {
     end_time: string
     deposit_amount: number
     refund_amount: number
-    status: 'booked' | 'closed'
+    status: 'booked' | 'closed' | 'no_show' | 'fault' | 'cancelled'
     charger_code: string | null
     station_address: string | null
 }
 
 export interface SessionInfo {
     id: number
-    user_id: number | null
+    user_id: number
     charger_id: number
     start_time: string
     end_time: string | null
@@ -77,13 +79,24 @@ export interface SessionInfo {
     charger_code: string | null
     station_address: string | null
     price_per_hour: number | null
-    guest_token?: string | null
+    refund_amount: number
+    processed_at: string | null
+    deadline: string | null
+    reservation_id: number | null
+    paid_seconds: number
+    used_bonus: number
+    earned_bonus: number
+    reason: string | null
 }
 
 export interface Payment {
     id: number
-    session_id: number
-    user_id: number | null
+    session_id: number | null
+    reservation_id: number | null
+    status: string
+    kind: string
+    external_ref: string | null
+    user_id: number
     amount: number
     paid_at: string | null
     charger_code: string | null

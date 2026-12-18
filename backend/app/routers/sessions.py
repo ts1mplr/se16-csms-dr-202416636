@@ -1,11 +1,11 @@
-"""Router phiên sạc thời gian thực: bắt đầu, kết thúc, tra cứu (UC-05..UC-08)."""
+"""Router phiên sạc thời gian thực: bắt đầu, kết thúc, tra cứu."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Header, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query
 
 from ..db import queries
-from ..deps import CurrentUser, DbSession, OptionalUser
+from ..deps import CurrentUser, DbSession
 from ..models import ChargingSession
 from ..schemas import SessionOut, SessionStartIn
 from ..services import session_service
@@ -15,11 +15,16 @@ router = APIRouter(prefix="/api/sessions", tags=["sessions"])
 
 async def _to_out(db: DbSession, session: ChargingSession) -> SessionOut:
     info = await queries.chargers.get_charger_with_station(db, session.charger_id)
+    deadline = None
+    if session.status == "charging":
+        account = await queries.users.get_user(db, session.user_id)
+        deadline, _ = await session_service.limit(db, session, account)
     return SessionOut.model_validate(session).model_copy(
         update={
+            "deadline": deadline,
             "charger_code": info[0] if info else None,
             "station_address": info[1] if info else None,
-            "price_per_hour": float(info[2]) if info else None,
+            "price_per_hour": float(session.price_per_hour),
             "station_id": info[3] if info else None,
         }
     )
@@ -27,34 +32,33 @@ async def _to_out(db: DbSession, session: ChargingSession) -> SessionOut:
 
 @router.post("/start", response_model=SessionOut, status_code=201)
 async def start_session(
-    payload: SessionStartIn, db: DbSession, current_user: OptionalUser
+    payload: SessionStartIn, db: DbSession, current_user: CurrentUser
 ) -> SessionOut:
-    session, guest_token, _price = await session_service.start_session(
+    session = await session_service.start_session(
         db, payload.charger_id, current_user
     )
-    return (await _to_out(db, session)).model_copy(update={"guest_token": guest_token})
+    return await _to_out(db, session)
 
 
 @router.post("/{session_id}/stop", response_model=SessionOut)
 async def stop_session(
     session_id: int,
     db: DbSession,
-    current_user: OptionalUser,
-    x_guest_token: Annotated[str | None, Header(alias="X-Guest-Token")] = None,
+    current_user: CurrentUser,
 ) -> SessionOut:
-    session, _payment = await session_service.stop_session(
-        db, session_id, current_user, x_guest_token
+    session = await session_service.stop_session(
+        db, session_id, current_user
     )
     return await _to_out(db, session)
 
 
 @router.get("/active", response_model=SessionOut | None)
 async def active_session(
-    db: DbSession,
+    db: DbSession, current_user: CurrentUser,
     charger_id: Annotated[int, Query(gt=0)],
 ) -> SessionOut | None:
     session = await queries.sessions.get_active_by_charger(db, charger_id)
-    if session is None:
+    if session is None or session.user_id != current_user.id:
         return None
     return await _to_out(db, session)
 
@@ -67,7 +71,7 @@ async def my_sessions(db: DbSession, current_user: CurrentUser) -> list[SessionO
             update={
                 "charger_code": code,
                 "station_address": address,
-                "price_per_hour": float(price),
+                "price_per_hour": float(session.price_per_hour),
                 "station_id": station_id,
             }
         )
@@ -76,8 +80,8 @@ async def my_sessions(db: DbSession, current_user: CurrentUser) -> list[SessionO
 
 
 @router.get("/{session_id}", response_model=SessionOut)
-async def session_detail(session_id: int, db: DbSession) -> SessionOut:
+async def session_detail(session_id: int, db: DbSession, current_user: CurrentUser) -> SessionOut:
     session = await queries.sessions.get_session(db, session_id)
-    if session is None:
+    if session is None or session.user_id != current_user.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy phiên sạc.")
     return await _to_out(db, session)

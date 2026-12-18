@@ -3,16 +3,16 @@
 from datetime import datetime, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
-CENT = Decimal("0.01")
+CENT = Decimal("1")
 
 
 def money(value: Decimal | int | float | str) -> Decimal:
-    """Chuẩn hoá tiền tệ VND về 2 chữ số thập phân."""
+    """Chuẩn hoá tiền tệ VND đến đồng."""
     return Decimal(str(value)).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def compute_amount(start: datetime, end: datetime, price_per_hour: Decimal) -> Decimal:
-    """amount = ROUND((end - start) / 3600 * price_per_hour, 2)."""
+    """amount = ROUND((end - start) / 3600 * price_per_hour, 0)."""
     if end <= start:
         return Decimal("0.00")
     seconds = Decimal(str((end - start).total_seconds()))

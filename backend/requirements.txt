@@ -1,4 +1,6 @@
 fastapi[standard]
+pydantic-settings
+httpx
 sqlalchemy[asyncio]
 asyncpg
 alembic

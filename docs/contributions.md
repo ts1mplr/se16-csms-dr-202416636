@@ -1,3 +1,5 @@
+> Hồ sơ lịch sử của bản trước khi thiết kế lại. Xem [đặc tả hiện hành](README.md) và [kết quả kiểm thử mới](test-report.md).
+
 # Thành viên & Đóng góp — CSMS (Nhóm SE_10)
 
 > Tài liệu này tổng hợp **thành viên nhóm**, **vai trò**, **phân công đầu việc** và **đóng góp

@@ -1,3 +1,4 @@
+import { describePayment } from '../lib/ledger'
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, errorMessage } from '../api/client'
@@ -240,18 +241,22 @@ export default function AdminPage() {
         if (
             next === 'offline' &&
             !window.confirm(
+                'Phiên bị ảnh hưởng: ' + (charger.active_session?.id ?? 'Không có') +
+                '\nLịch còn hiệu lực: ' + (charger.reservations?.map(r => '#' + r.id + ' (' + formatDateTime(r.start_time) + ')').join(', ') || 'Không có') + '\n' +
                 `Chuyển trụ ${charger.code} sang bảo trì?\nPhiên đang sạc sẽ bị ngắt và hoàn 100% tiền, ` +
                 'toàn bộ lịch đặt trước cũng được hoàn cọc 100%.',
             )
         ) {
             return
         }
+        const reason = window.prompt('Lý do thay đổi trạng thái trụ', next === 'offline' ? 'Sự cố trụ' : 'Đã kiểm tra trụ')?.trim()
+        if (!reason) return
         setBusy(true)
         setError(null)
         try {
             const result = await api<ChargerStatusResult>(
-                `/admin/chargers/${charger.id}/status`,
-                { method: 'POST', body: { status: next } },
+                `/chargers/${charger.id}`,
+                { method: 'PATCH', body: { status: next, reason } },
             )
             if (next === 'offline') {
                 setFlash(
@@ -479,6 +484,7 @@ export default function AdminPage() {
                                                                                     ? 'Đang sạc'
                                                                                     : 'Sẵn sàng'}
                                                                         </span>
+                                                                        {charger.status_reason && <p className="text-xs text-slate-500">{charger.status_reason}</p>}
                                                                         {charger.reserved_now && (
                                                                             <span className="ml-1 inline-flex rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-700">
                                                                                 Giữ chỗ
@@ -487,8 +493,7 @@ export default function AdminPage() {
                                                                     </td>
                                                                     <td className="py-2 pr-4 text-xs text-slate-500">
                                                                         {charger.active_session
-                                                                            ? `${formatDateTime(charger.active_session.start_time)}${charger.active_session.is_guest ? ' · khách' : ''
-                                                                            }`
+                                                                            ? `${formatDateTime(charger.active_session.start_time)}`
                                                                             : '—'}
                                                                     </td>
                                                                     <td className="py-2 pr-4 text-xs text-slate-500">
@@ -600,7 +605,7 @@ export default function AdminPage() {
                                         <p className="text-xs text-slate-500">{session.station_address}</p>
                                     </td>
                                     <td className="py-2 pr-4 text-slate-600">
-                                        {session.user_id === null ? 'Khách vãng lai' : `user #${session.user_id}`}
+                                        {`user #${session.user_id}`}
                                     </td>
                                     <td className="py-2 pr-4 text-slate-600">{formatDateTime(session.start_time)}</td>
                                     <td className="py-2 pr-4 text-slate-600">{formatDateTime(session.end_time)}</td>
@@ -678,8 +683,8 @@ export default function AdminPage() {
                                     <th className="py-2 pr-4">#</th>
                                     <th className="py-2 pr-4">Thời điểm</th>
                                     <th className="py-2 pr-4">Phiên</th>
-                                    <th className="py-2 pr-4">Người trả</th>
-                                    <th className="py-2 pr-4">Trụ / Trạm</th>
+                                    <th className="py-2 pr-4">Tài khoản</th>
+                                    <th className="py-2 pr-4">Giao dịch / Trạm</th>
                                     <th className="py-2 text-right">Số tiền</th>
                                 </tr>
                             </thead>
@@ -688,13 +693,13 @@ export default function AdminPage() {
                                     <tr key={payment.id}>
                                         <td className="py-2 pr-4 text-slate-400">#{payment.id}</td>
                                         <td className="py-2 pr-4 text-slate-600">{formatDateTime(payment.paid_at)}</td>
-                                        <td className="py-2 pr-4 text-slate-500">#{payment.session_id}</td>
+                                        <td className="py-2 pr-4 text-slate-500">{payment.session_id ?? '—'}</td>
                                         <td className="py-2 pr-4 text-slate-600">
-                                            {payment.username ?? (payment.user_id === null ? 'Khách vãng lai' : `user #${payment.user_id}`)}
+                                            {payment.username ?? (`user #${payment.user_id}`)}
                                         </td>
                                         <td className="py-2 pr-4">
-                                            <p className="font-medium text-slate-800">{payment.charger_code}</p>
-                                            <p className="text-xs text-slate-500">{payment.station_address}</p>
+                                            <p className="font-medium text-slate-800">{describePayment(payment)}</p>
+                                            <p className="text-xs text-slate-500">{payment.station_address ?? ''}</p>
                                         </td>
                                         <td className="py-2 text-right font-medium">{formatVnd(payment.amount)}</td>
                                     </tr>

@@ -1,81 +1,75 @@
-# Product Backlog — CSMS (Hệ thống Quản lý Trạm Sạc Xe Điện — Giả lập)
+# Mục tiêu, quy tắc và yêu cầu
 
-> Tài liệu này đặc tả **Product Backlog** tổng thể của hệ thống **CSMS** (Dòng 3 checklist), tổ chức theo **5 Epics** và **16 Product Backlog Items (PBI-001 → PBI-016)**, ánh xạ trực tiếp tới 9 Use Case (`UC-01` → `UC-09`) và 8 Edge Case (`EB-01` → `EB-08`) trong [`AGENTS.md`](../AGENTS.md) cũng như 26 task (92 Story Points) trong [`docs/sprint-backlogs.md`](./sprint-backlogs.md).
+## 3.1. Yêu cầu chức năng
 
----
+## 3.1.1. Tổng quan và phân rã chức năng
 
-## 1. Tổng quan Epics
+![Hình 3.1. Các gói chức năng và quan hệ phụ thuộc](figures/103.png)
 
-| Mã Epic | Tên Epic | Mô tả giá trị nghiệp vụ | Số PBI | Tổng SP | Trạng thái |
-| --- | --- | --- | :---: | :---: | --- |
-| **EP-01** | Nền tảng dữ liệu & Xác thực | Schema PostgreSQL 6 bảng, seed 14 trạm/38 trụ, đăng ký/đăng nhập Argon2 + JWT, phân quyền 3 vai trò | 4 | 18 | ✅ Hoàn thành |
-| **EP-02** | Bản đồ & Tìm kiếm trạm sạc | Bản đồ Leaflet, tìm kiếm địa chỉ tiếng Việt không dấu, xem chi tiết trụ & lịch đặt | 2 | 10 | ✅ Hoàn thành |
-| **EP-03** | Ví giả lập & Đặt trước chỗ | Nạp tiền VND, đặt khung giờ kèm tính/trừ cọc, hủy lịch hoàn cọc 100% / 50% | 3 | 12 | ✅ Hoàn thành |
-| **EP-04** | Phiên sạc thời gian thực & Ticker | Sạc User App & Khách vãng lai (`X-Guest-Token`), kết thúc sớm, quá giờ, ticker 5s tự ngắt & thu cọc no-show | 5 | 36 | ✅ Hoàn thành |
-| **EP-05** | Quản trị & Vận hành Admin | Thống kê doanh thu, CRUD trạm/trụ, chuyển trụ `offline` nguyên tử hoàn tiền 100% | 2 | 16 | ✅ Hoàn thành |
-| **Tổng cộng** | | | **16** | **92** | **100% Hoàn thành** |
+Hình 3.1. Các gói chức năng và quan hệ phụ thuộc
 
----
+Gói đặt lịch tra cứu tình trạng trụ và phiên hiện hành. Khi có sự cố, gói vận hành yêu cầu ví hoàn cọc. Khi đóng phiên, gói phiên sạc cập nhật tiền và thưởng. Các mũi tên biểu diễn quan hệ sử dụng giữa các gói.
 
-## 2. Danh sách Product Backlog Items (PBI)
+## Mục tiêu và quy tắc nghiệp vụ
 
-### 2.1 Epic EP-01 — Nền tảng dữ liệu & Xác thực
+| Mã | Mục tiêu | Dấu hiệu đạt yêu cầu |
+|---|---|---|
+| BR01 | Giúp tài xế chọn trạm phù hợp. | Tài xế biết vị trí, giá và khoảng trống của từng trụ trước khi đến. |
+| BR02 | Bảo đảm quyền giữ chỗ và khai thác thời gian trống. | Không phát sinh hai quyền sử dụng xung đột. Phiên trước kết thúc đúng mốc bàn giao. |
+| BR03 | Cho phép đối soát chi phí. | Tài xế giải thích được biến động ví từ tiền nạp, tiền cọc, thời gian sạc và ưu đãi. |
+| BR04 | Khuyến khích sử dụng thường xuyên. | Tài xế kiểm tra được phút đã tích, đã dùng và còn lại. |
+| BR05 | Bảo vệ quyền lợi khi trụ hỏng. | Trụ lỗi ngừng nhận khách. Tài xế lấy lại tiền và phút thưởng thuộc phiên bị ảnh hưởng. |
 
-| ID | Tên PBI | User Story tóm tắt | Tiêu chí chấp nhận (Acceptance Criteria) | Ưu tiên | SP | Sprint | Trạng thái |
-| --- | --- | --- | --- | :---: | :---: | :---: | --- |
-| **PBI-001** | Thiết kế CSDL PostgreSQL 6 bảng | Là hệ thống, cần lưu trữ người dùng, trạm, trụ, đặt chỗ, phiên sạc, thanh toán với `TIMESTAMPTZ` (UTC) và tiền `VND` | Tạo đủ 6 bảng (`users`, `stations`, `chargers`, `reservations`, `sessions`, `payment`), 3 index và ràng buộc `uq_charger_station_code`; retry kết nối DB 10×2s | `P0` | 7 | Sprint 1 | ✅ Done |
-| **PBI-002** | Seed dữ liệu khởi tạo idempotent | Là người vận hành, cần dữ liệu mẫu sẵn có ngay khi khởi động | Khởi tạo idempotent tài khoản `admin` (`is_admin=True`, số dư `5.000.000 ₫`) và 14 trạm sạc Hà Nội (38 trụ `available`) | `P0` | 3 | Sprint 1 | ✅ Done |
-| **PBI-003** | Đăng ký, Đăng nhập & Đổi mật khẩu (`UC-01`) | Là User, tôi muốn đăng ký/đăng nhập để quản lý ví và đặt chỗ | Hash mật khẩu bằng `pwdlib[argon2]`; phát hành JWT Bearer token; hỗ trợ `/register`, `/login`, `/me`, `/change-password` | `P0` | 6 | Sprint 1 | ✅ Done |
-| **PBI-004** | Phân quyền 3 vai trò (`Guest`, `User`, `Admin`) | Là hệ thống, cần tách biệt quyền truy cập giữa khách vãng lai, user và admin | `get_optional_user` cho khách vãng lai, `get_current_user` cho User, `get_current_admin` kiểm tra `is_admin` (trả `403` nếu không phải admin) | `P0` | 2 | Sprint 1 | ✅ Done |
+## Quy tắc xác định quyền sử dụng
 
-### 2.2 Epic EP-02 — Bản đồ & Tìm kiếm trạm sạc
+Khoảng thời gian [a, b) gồm thời điểm a và kết thúc ngay trước b. Hai khoảng giao nhau khi thời điểm bắt đầu muộn hơn vẫn sớm hơn thời điểm kết thúc sớm hơn. Vì vậy lịch 14:00–15:00 và 15:00–16:00 có thể nối tiếp.
 
-| ID | Tên PBI | User Story tóm tắt | Tiêu chí chấp nhận (Acceptance Criteria) | Ưu tiên | SP | Sprint | Trạng thái |
-| --- | --- | --- | --- | :---: | :---: | :---: | --- |
-| **PBI-005** | Bản đồ Leaflet & Tìm kiếm địa chỉ (`UC-02`) | Là User/Guest, tôi muốn xem trạm sạc trên bản đồ và tìm theo địa chỉ tiếng Việt | Màn hình mặc định `/` hiển thị bản đồ Leaflet với marker `(lat, lon)`; tìm kiếm hỗ trợ tiếng Việt bỏ dấu (`NFD` + `đ → d`) và focus tới trạm | `P1` | 6 | Sprint 1 | ✅ Done |
-| **PBI-006** | Xem chi tiết trạm & trạng thái trụ (`UC-02`) | Là User/Guest, tôi muốn xem đơn giá/giờ, trạng thái từng trụ và lịch đặt | `GET /api/stations/{id}` trả `price_per_hour`, danh sách trụ (`available`/`charging`/`offline`), lịch `booked` hiện tại/sắp tới và phiên đang chạy | `P1` | 4 | Sprint 1 | ✅ Done |
+| Mã | Quy tắc |
+|---|---|
+| BRL01 | Mọi phiên đều gắn với tài xế đã đăng nhập. Khách vãng lai là tài xế sạc trực tiếp. Một tài khoản và một trụ đều chỉ có tối đa một phiên đang hoạt động. |
+| BRL02 | Từ chối lịch giao nhau nếu cùng trụ hoặc cùng tài khoản. Lịch đã hủy hay đã đóng không giữ chỗ. Với các yêu cầu đồng thời, kiểm tra và ghi lịch trong cùng giao dịch. |
+| BRL03 | Trong giờ giữ chỗ, chỉ chủ lịch có quyền mở phiên. Ngoài giờ giữ chỗ, tài xế được sạc ngay khi trụ hoạt động, rảnh và còn khả năng thanh toán. Không yêu cầu còn tối thiểu 15 phút. |
+| BRL04 | Khi bắt đầu lượt đặt kế tiếp trên trụ, chốt phiên trước tại đúng giờ hẹn. Nếu tài xế còn phiên ở trụ khác, họ phải kết thúc phiên đó trước khi mở phiên mới. |
 
-### 2.3 Epic EP-03 — Ví giả lập & Đặt trước chỗ
+## Cọc, thanh toán và thưởng
 
-| ID | Tên PBI | User Story tóm tắt | Tiêu chí chấp nhận (Acceptance Criteria) | Ưu tiên | SP | Sprint | Trạng thái |
-| --- | --- | --- | --- | :---: | :---: | :---: | --- |
-| **PBI-007** | Nạp tiền ví giả lập & Lịch sử thanh toán (`UC-01`) | Là User, tôi muốn nạp tiền VND vào ví để đặt cọc và thanh toán phiên sạc | `POST /api/wallet/topup` cộng trực tiếp số tiền `> 0` vào `users.balance` trong transaction; `GET /api/wallet/payments` liệt kê lịch sử thanh toán | `P0` | 2 | Sprint 1 | ✅ Done |
-| **PBI-008** | Đặt trước khung giờ & Trừ tiền cọc (`UC-03`, `EB-07`) | Là User, tôi muốn đặt trước trụ sạc trong khung giờ mong muốn | Validate trụ không `offline`, thời lượng `15 phút – 24 giờ`, đặt trước `>= 1 giờ`, không trùng lịch `booked` (khóa `SELECT ... FOR UPDATE` trên `chargers`); trừ ngay `deposit_amount = ROUND(hours * price_per_hour, 2)` | `P0` | 6 | Sprint 1 | ✅ Done |
-| **PBI-009** | Hủy lịch đặt & Hoàn cọc theo mốc thời gian (`UC-04`) | Là User, tôi muốn hủy lịch đặt và nhận lại tiền cọc đúng quy định | Hủy trước `start_time >= 1 giờ` hoàn **100%** cọc; hủy trước `< 1 giờ` hoàn **50%** cọc; cập nhật `status='closed'` và đồng bộ trạng thái trụ | `P0` | 4 | Sprint 1 | ✅ Done |
+| Mã | Quy tắc |
+|---|---|
+| BRL05 | Thu đủ giá trị khung giờ từ ví trước khi xác nhận lịch. Phút thưởng không giảm cọc. Nếu thiếu tiền hoặc không tạo được lịch, không trừ cọc. |
+| BRL06 | Chỉ chủ lịch được hủy trước giờ bắt đầu. Hoàn đủ nếu còn ít nhất 60 phút, hoàn một nửa nếu còn dưới 60 phút. Vắng mặt cả khung giờ thì mất cọc. |
+| BRL07 | Không giới hạn phiên ở hai giờ. Hết giờ đặt, tiếp tục cùng phiên nếu chưa đến lượt kế tiếp và còn nguồn chi trả. Dừng theo yêu cầu, khi hết nguồn chi trả, khi bàn giao hoặc khi trụ gặp sự cố. |
+| BRL08 | Dùng thời gian thưởng có sẵn trước, tính phí thời gian còn lại theo giá giờ. Cấn trừ tiền cọc một lần. Hoàn dư hoặc trừ phần thiếu từ ví. Với sạc trực tiếp, tiền cọc bằng 0. |
+| BRL09 | Ví 0 đồng vẫn được sạc bằng phút thưởng. Cứ đủ 300 phút thực trả thì tự động cấp 60 phút thưởng cho phiên sau. Giữ phần dư, cho phép nhiều mốc và loại thời gian miễn phí khỏi tích lũy. |
+| BRL10 | Cổng ngoài chỉ nạp ví. Mỗi giao dịch nạp thành công được ghi có một lần. Khoản đang chờ hoặc thất bại chưa làm tăng số dư. |
+| BRL11 | Khi trụ hỏng, phiên bị ngắt được miễn toàn bộ phí, hoàn đủ cọc và bảo toàn phút thưởng cùng tiến độ tích lũy trước phiên. Hủy các lịch còn hiệu lực bị ảnh hưởng, trả đủ cọc và khóa trụ đến khi quản trị viên mở lại. |
 
-### 2.4 Epic EP-04 — Phiên sạc thời gian thực & Ticker
+## Các mốc thời gian khác nhau
 
-| ID | Tên PBI | User Story tóm tắt | Tiêu chí chấp nhận (Acceptance Criteria) | Ưu tiên | SP | Sprint | Trạng thái |
-| --- | --- | --- | --- | :---: | :---: | :---: | --- |
-| **PBI-010** | Bắt đầu phiên sạc User App (`UC-05`, `EB-04`) | Là User, tôi muốn bắt đầu sạc theo lịch đặt hoặc sạc trực tiếp khi trụ rảnh | Chặn trụ `offline`; nếu đang trong giờ `reservation` chỉ chủ lịch được sạc (hỗ trợ đến muộn `EB-04`); nếu sạc trực tiếp yêu cầu số dư tối thiểu đủ 1 giờ sạc | `P0` | 8 | Sprint 2 | ✅ Done |
-| **PBI-011** | Bắt đầu & Dừng phiên cho Khách vãng lai (`UC-05`, `UC-06`, `EB-01`) | Là Khách vãng lai, tôi muốn sạc mà không cần đăng nhập | Chặn nếu còn `< 15 phút` tới `next_res.start_time` (`EB-01`); cấp `guest_token` HMAC-SHA256 stateless; chỉ cho dừng phiên khi gửi đúng `X-Guest-Token`; ghi nhận `payment` với `user_id = NULL` | `P0` | 8 | Sprint 2 | ✅ Done |
-| **PBI-012** | Kết thúc phiên sạc chủ động & Đối soát (`UC-06`, `EB-05`) | Là người đang sạc, tôi muốn dừng sạc bất kỳ lúc nào và thanh toán đúng thời gian thực tế | Kết thúc sớm trong giờ đặt (`EB-05`): `actual_paid = MIN(total, deposit)`, hoàn phần cọc dư vào ví, đóng `reservation`, trả trụ `available` ngay; sạc không lịch: trừ ví & ghi `payment` | `P0` | 6 | Sprint 2 | ✅ Done |
-| **PBI-013** | Sạc quá giờ đặt trước (`UC-08`, `EB-06`) | Là User đang sạc theo lịch, tôi không bị ngắt đột ngột tại `res.end_time` nếu trụ chưa tới lượt đặt sau | Tiếp tục sạc sau `res.end_time`; chỉ ngắt khi chạm đúng `next_res.start_time`; tính phần vượt cọc `extra_amount = MAX(0, total - deposit)` trừ vào ví | `P1` | 5 | Sprint 2 | ✅ Done |
-| **PBI-014** | Background Ticker thời gian thực (`UC-07`, `EB-02`, `EB-03`) | Là hệ thống, cần tự động xử lý các mốc thời gian mỗi 5 giây | Tự ngắt phiên khi chạm `next_res.start_time` (`EB-02`); tự ngắt phiên vượt 2 giờ; thu 100% cọc lịch no-show quá `end_time` (`EB-03`); đồng bộ trạng thái trụ theo thứ tự khóa `Charger -> ChargingSession` | `P0` | 9 | Sprint 2 | ✅ Done |
+Thiết kế kế thừa điều kiện đặt trước ít nhất một giờ, thời lượng đặt từ 15 phút đến 24 giờ và chính sách hủy ở BRL06 từ đặc tả đặt lịch của nhóm. Giới hạn 15 phút ở đây áp dụng cho độ dài lịch được tạo. Một phiên sạc trực tiếp vẫn có thể chỉ kéo dài vài phút.
 
-### 2.5 Epic EP-05 — Quản trị & Vận hành Admin
+Thời điểm hết lịch kết thúc quyền ưu tiên. Thời điểm kết thúc phiên xác định phí. Nếu không có lượt sau, tài xế đặt đến 15:00 vẫn có thể sạc đến 15:20. Nếu lượt sau bắt đầu lúc 15:10 thì thời lượng tính phí dừng tại 15:10.
 
-| ID | Tên PBI | User Story tóm tắt | Tiêu chí chấp nhận (Acceptance Criteria) | Ưu tiên | SP | Sprint | Trạng thái |
-| --- | --- | --- | --- | :---: | :---: | :---: | --- |
-| **PBI-015** | Chuyển trụ sang `offline` nguyên tử (`UC-09`, `EB-08`) | Là Admin, tôi muốn tắt trụ bảo trì mà không làm khách hàng chịu thiệt | Trong **1 transaction**: ngắt phiên `charging` (hoàn 100% cho User / miễn phí `0 ₫` cho Guest), hoàn 100% cọc cho mọi `reservation` `booked` bị ảnh hưởng, chuyển trụ `offline` và khóa đặt/sạc mới | `P0` | 8 | Sprint 2 | ✅ Done |
-| **PBI-016** | Dashboard Admin & CRUD Trạm/Trụ (`UC-09`) | Là Admin, tôi muốn quản lý trạm, trụ và theo dõi thống kê doanh thu, phiên sạc, đặt chỗ | `GET /api/admin/overview` thống kê trạm/trụ/doanh thu/hoàn tiền; CRUD trạm & trụ (chặn xóa nếu đã có dữ liệu phiên/đặt chỗ); trang `/admin` hiển thị đầy đủ trên Frontend | `P1` | 8 | Sprint 2 | ✅ Done |
+## Yêu cầu chức năng và chất lượng
 
----
+| Mã | Chức năng | Đầu ra có thể kiểm tra |
+|---|---|---|
+| FR01 | Tìm trạm theo vị trí hoặc địa chỉ và xem lịch. | Trạm, giá giờ, trạng thái và khung giờ từng trụ. |
+| FR02 | Xác thực tài khoản và kiểm tra quyền. | Danh tính, vai trò và quyền trên tài nguyên cụ thể. |
+| FR03 | Tạo hoặc hủy lịch. | Mã lịch, khung giờ, số cọc và khoản hoàn. |
+| FR04 | Mở và theo dõi phiên. | Chủ phiên, thời điểm bắt đầu và mốc dừng dự kiến. |
+| FR05 | Chốt phiên theo yêu cầu hoặc sự kiện. | Thời lượng, phí, ưu đãi, khoản hoàn hoặc thu thêm. |
+| FR06 | Nạp ví và tra cứu giao dịch. | Trạng thái lệnh nạp, biến động và số dư. |
+| FR07 | Tính và hiển thị thưởng. | Tiến độ đến mốc tiếp theo, số phút khả dụng. |
+| FR08 | Quản lý trạm, trụ và xử lý sự cố. | Trạng thái phục vụ và kết quả xử lý từng lịch, phiên. |
 
-## 3. Yêu cầu phi chức năng (Non-Functional Requirements)
+## Tiêu chí nghiệm thu phi chức năng
 
-| Mã NFR | Hạng mục | Tiêu chí áp dụng trong CSMS |
-| --- | --- | --- |
-| **NFR-01** | An toàn giao dịch & Chống Race Condition | Khóa bi quan `SELECT ... FOR UPDATE` trên `chargers` (và theo thứ tự `Charger → ChargingSession`) cho mọi thao tác đặt chỗ, bắt đầu/kết thúc phiên và chuyển `offline`. |
-| **NFR-02** | Bảo mật xác thực | Mật khẩu hash bằng Argon2 (`pwdlib`); User dùng JWT Bearer token; Guest dùng HMAC-SHA256 stateless token (`X-Guest-Token`). |
-| **NFR-03** | Chuẩn hóa tiền tệ & Thời gian | Toàn bộ tiền tệ dùng đơn vị `VND` (`NUMERIC(12,2)` / `Decimal` làm tròn 2 chữ số), không dùng `kWh`. Mọi mốc thời gian lưu `TIMESTAMPTZ` (UTC). |
-| **NFR-04** | Khả năng triển khai | Đóng gói đồng bộ qua `compose.yaml` gồm 3 service (`db`, `backend`, `frontend`), hỗ trợ kiểm tra cục bộ qua `Makefile` và `scripts/build.ps1`. |
+| Mã | Thuộc tính | Điều kiện đạt |
+|---|---|---|
+| NFR01 | Nhất quán | Hai yêu cầu xung đột chạy đồng thời chỉ tạo một lịch hoặc một phiên hợp lệ. Không có lần thu cọc thừa. |
+| NFR02 | Phân quyền | Đổi mã lịch hoặc mã phiên trong yêu cầu không cho phép thao tác trên dữ liệu của người khác. |
+| NFR03 | Đúng thời điểm | Tác vụ chạy muộn vẫn tính tiền đến mốc bàn giao thực tế. Ghi riêng thời điểm xử lý để kiểm tra. |
+| NFR04 | Khả năng phục hồi | Gửi lại thông báo nạp hoặc yêu cầu chốt trả về cùng kết quả. Không cộng ví hoặc cấp thưởng lần hai. |
+| NFR05 | Khả năng truy vết | Từ mã phiên có thể tính lại phí theo giá đã lưu, kiểm tra phút thưởng và xác định giao dịch ví liên quan. |
 
----
-
-## 4. Liên kết truy vết
-
-- **Đặc tả gốc:** [`AGENTS.md`](../AGENTS.md)
-- **Kế hoạch phân rã Sprint:** [`docs/sprint-backlogs.md`](./sprint-backlogs.md)
-- **Tài liệu API:** [`docs/api-reference.md`](./api-reference.md)
-- **Kiểm thử tổng quan:** [`docs/test-overview.md`](./test-overview.md)
+Khi trụ mất kết nối, thời điểm ngắt điện thực tế phải được thiết bị xác nhận. Hệ thống ghi nhận sai lệch để người vận hành xử lý. Mốc tính phí không được kéo dài theo độ trễ xử lý.
