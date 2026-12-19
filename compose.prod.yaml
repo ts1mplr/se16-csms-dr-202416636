@@ -33,3 +33,4 @@ services:
 
 volumes:
   db_data:
+    name: ${CSMS_DB_VOLUME:-${COMPOSE_PROJECT_NAME}_db_data}

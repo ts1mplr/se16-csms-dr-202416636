@@ -20,8 +20,8 @@ with sync_playwright() as playwright:
     station = page.get_by_role("button", name="Trạm sạc Hồ Tây")
     station.first.click()
     page.get_by_text("Đăng nhập để sạc", exact=True).first.click()
-    page.locator("form input").first.fill("user")
-    page.locator("input[type=password]").fill("123456")
+    page.locator("form input").first.fill(getenv("DEMO_USERNAME", "user"))
+    page.locator("input[type=password]").fill(getenv("DEMO_PASSWORD", "123456"))
     page.locator("button[type=submit]").click()
     stop = page.get_by_text("Kết thúc phiên", exact=True).first
     station.first.click()

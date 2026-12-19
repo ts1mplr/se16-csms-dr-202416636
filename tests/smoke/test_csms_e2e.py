@@ -1,7 +1,7 @@
 """Run inside the backend container. Each run owns a temporary PostgreSQL schema."""
 import asyncio
 from contextlib import ExitStack
-from sqlalchemy import update
+from sqlalchemy import select, update
 from app.models import User
 from datetime import datetime, timezone, timedelta
 from unittest.mock import patch
@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
 from app.core.config import settings
 from app.db import get_db, transaction
-from app.db.session import Base
+from app.db.session import Base, IncompatibleSchemaError, validate_schema
 from app.main import app
 from app.routers.wallet import sign
 from app.seed import seed_all
@@ -61,8 +61,19 @@ async def exercise(client, factory, settlements):
 
     admin = await login(settings.admin_username, settings.admin_password)
     a = await login(settings.demo_username, settings.demo_password)
-    b = await login("user2", settings.demo_password)
-    empty = (await call("/auth/register", data=dict(username="empty", password="abcdef"), code=201))["access_token"]
+    async def register_driver():
+        return (await call("/auth/register", data=dict(
+            username="test_" + uuid4().hex, password=uuid4().hex,
+        ), code=201))["access_token"]
+
+    b = await register_driver()
+    empty = await register_driver()
+    order = await call("/wallet/topup", b, {"amount": 500000})
+    ref = order["reference"]
+    await call("/wallet/webhook", data=dict(
+        reference=ref, amount=500000, status="success",
+        signature=sign(f"{ref}:500000:success"),
+    ))
     stations = await call("/stations")
     station = next(s for s in stations if s["price_per_hour"] == 40000)
     detail = await call(f"/stations/{station['id']}")
@@ -219,10 +230,26 @@ async def main():
 
     async with engine.begin() as conn:
         await conn.exec_driver_sql("CREATE SCHEMA " + schema)
+        await conn.exec_driver_sql(f"CREATE TABLE {schema}.sessions (id BIGINT PRIMARY KEY)")
+        try:
+            await conn.run_sync(validate_schema)
+        except IncompatibleSchemaError as exc:
+            assert "sessions.processed_at" in str(exc)
+        else:
+            raise AssertionError("Expected legacy schema to be rejected")
+        await conn.exec_driver_sql(f"DROP TABLE {schema}.sessions")
+        print("Schema guard OK: missing sessions.processed_at rejected")
         await conn.run_sync(Base.metadata.create_all, checkfirst=False)
+        await conn.run_sync(validate_schema)
     try:
         async with factory() as db:
             await seed_all(db)
+            await seed_all(db)
+            accounts = (await db.execute(select(User.username, User.is_admin))).all()
+            assert sorted(accounts) == sorted([
+                (settings.admin_username, True), (settings.demo_username, False),
+            ])
+            print("Seed OK: only admin and demo accounts, idempotent")
         app.dependency_overrides[get_db] = scoped
         with ExitStack() as stack:
             settlements = []

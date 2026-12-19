@@ -14,7 +14,7 @@ docker compose up -d --build
 docker compose ps
 ~~~
 
-Mở [bản đồ](http://localhost:5173), [API](http://localhost:8000/api/docs). Tài khoản dev mặc định là user, user2 và admin, mật khẩu 123456. Với tài khoản mới, mở Hồ sơ, chọn nạp ví và xác nhận trên trang giả lập ở cổng 8090. Chỉ xác nhận thành công mới tăng ví. Không dùng tiền thật.
+Mở [bản đồ](http://localhost:5173), [API](http://localhost:8000/api/docs). Database trống khởi tạo hai tài khoản từ `ADMIN_USERNAME`/`ADMIN_PASSWORD` và `DEMO_USERNAME`/`DEMO_PASSWORD`. Mặc định trong `.env.example` là admin và user, mật khẩu 123456. Tài xế khác tự đăng ký và nạp ví qua cổng mô phỏng ở cổng 8090.
 
 ## Quy tắc chính
 
@@ -25,4 +25,6 @@ Mở [bản đồ](http://localhost:5173), [API](http://localhost:8000/api/docs)
 
 [Đặc tả và sơ đồ](docs/README.md) · [Kiểm thử](tests/README.md) · [Cài đặt](docs/deployment-guide.md)
 
-Lược đồ mới yêu cầu database trống có btree_gist. Không dùng volume bản cũ. Lệnh docker compose down giữ dữ liệu. Thêm -v sẽ xóa dữ liệu dev.
+Compose dev mặc định dùng volume `<project>_db_data_v2`, riêng với volume của lược đồ cũ. Có thể đặt `CSMS_DB_VOLUME` trong `.env` để dùng một volume tương thích khác. Nếu muốn chạy trên một cơ sở dữ liệu mới, chọn tên volume chưa tồn tại. Volume cũ và dữ liệu hiện có vẫn được giữ để phục vụ sao lưu hoặc migration.
+
+Backend kiểm tra lược đồ trước khi khởi tạo và dừng với danh sách cột/bảng còn thiếu nếu phát hiện schema không tương thích. Xem [hướng dẫn triển khai](docs/deployment-guide.md).

@@ -4,6 +4,8 @@
 
 [Sơ đồ các nút và kết nối](deployment-diagram.md#52-các-nút-triển-khai)
 
+Compose dev dùng volume `<project>_db_data_v2`. Compose production giữ tên volume đã cấu hình để bảo toàn dữ liệu khi cập nhật image. Với database có lược đồ cũ, đặt `CSMS_DB_VOLUME` thành tên volume mới trong `.env` trước khi khởi động lại. Volume trước đó được giữ để có thể sao lưu hoặc chuyển đổi dữ liệu khi cần. Seed chỉ tạo tài khoản demo và admin từ biến môi trường trên database trống.
+
 1. Tạo database trống, cấu hình POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB và DATABASE_URL nhất quán. Đổi JWT_SECRET, GATEWAY_SECRET và mật khẩu mẫu.
 2. GATEWAY_URL là địa chỉ trình duyệt mở được. RETURN_URL trỏ về /profile. WEBHOOK_URL dùng mạng Compose tới backend. Khi chạy khác máy cần cấu hình lại hai URL công khai.
 3. Dùng docker compose config --quiet, khởi động, kiểm tra /api/health, sau đó chạy [kiểm thử](../tests/README.md).

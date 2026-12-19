@@ -34,3 +34,7 @@ Chromium UI OK
 ~~~
 
 Chạy lại bằng [lệnh kiểm thử](../tests/README.md) và [checklist hồi quy](../tests/regression-checklist.md). Job [GitLab test-dev](../.gitlab-ci.yml) lưu Git SHA và log unit backend, ASGI, gateway trong artifact `test-results/`. Kết quả trên là từ lần chạy local. Các ca UI thủ công ngoài luồng Chromium, kiểm thử tải, trụ thật và thanh toán ngân hàng không thuộc đợt chạy này.
+
+## Kiểm tra khởi tạo database và tài khoản seed
+
+Lần chạy ngày 19/12/2026 xác nhận Compose khởi động trên volume dev mới và `/api/health` trả HTTP 200. Database chỉ có hai tài khoản được cấu hình qua biến môi trường. Bộ ASGI đã kiểm tra rằng schema thiếu `sessions.processed_at` bị từ chối, seed hai lần không tạo tài khoản trùng và TC01–17 vẫn đạt sau khi chuyển sang tự đăng ký tài xế kiểm thử thứ hai. 18 unit test backend tiếp tục đạt.

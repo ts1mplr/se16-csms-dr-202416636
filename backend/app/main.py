@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core.config import settings
 from .db import AsyncSessionLocal, engine
-from .db.session import create_all
+from .db.session import IncompatibleSchemaError, create_all
 from .routers import admin, auth, reservations, sessions, stations, wallet
 from .seed import seed_all
 from .services.ticker import ticker_loop
@@ -29,6 +29,8 @@ async def _init_database() -> None:
                 await seed_all(db)
             logger.info("Khởi tạo database + seed dữ liệu thành công")
             return
+        except IncompatibleSchemaError:
+            raise
         except Exception as exc:  # pragma: no cover - phụ thuộc môi trường
             last_error = exc
             logger.warning("Kết nối database thất bại (lần %s/10): %s", attempt, exc)

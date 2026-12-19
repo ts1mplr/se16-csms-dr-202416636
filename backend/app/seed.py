@@ -123,12 +123,6 @@ def _seed_accounts() -> tuple[dict, ...]:
             "is_admin": False,
             "balance": Decimal("1000000"),
         },
-        {
-            "username": "user2",
-            "password": settings.demo_password,
-            "is_admin": False,
-            "balance": Decimal("500000"),
-        },
     )
 
 

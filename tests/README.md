@@ -8,7 +8,7 @@ Get-Content -Raw -Encoding UTF8 tests/smoke/test_csms_e2e.py | docker compose ex
 Get-Content -Raw -Encoding UTF8 tests/smoke/gateway.py | docker compose exec -T backend python -
 ~~~
 
-Trên Linux dùng make test. Tệp test_csms_e2e.py tạo schema riêng, cố định đồng hồ dịch vụ và dọn schema khi kết thúc. gateway.py dùng HTTP qua Nginx và cổng thật của môi trường giả lập, tạo một tài khoản ngẫu nhiên cùng ba lệnh nạp trong database dev. Chỉ chạy trên dev. Mỗi tiến trình phải thoát với mã 0.
+Trên Linux dùng make test. Tệp test_csms_e2e.py tạo schema riêng, kiểm tra lược đồ và hai tài khoản seed, tự đăng ký các tài xế cần thiết, cố định đồng hồ dịch vụ và dọn schema khi kết thúc. gateway.py dùng HTTP qua Nginx và cổng thật của môi trường giả lập, tạo một tài khoản ngẫu nhiên cùng ba lệnh nạp trong database dev. Chỉ chạy trên dev. Mỗi tiến trình phải thoát với mã 0.
 
 [Điều kiện nghiệm thu](../docs/functional-test-cases.md) · [Kiểm tra UI](ui-test-cases.md) · [Checklist hồi quy](regression-checklist.md)
 
