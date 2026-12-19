@@ -1,9 +1,4 @@
-"""Cấu hình ứng dụng (Pydantic Settings).
-
-``settings`` là một thực thể duy nhất được tạo ở cấp module — tương đương cách
-Spring Boot dựng một ``@ConfigurationProperties`` bean. Trong FastAPI không cần
-tự viết ``getInstance()``: module Python chỉ nạp đúng một lần.
-"""
+"""Cấu hình Pydantic Settings dùng chung trong mỗi tiến trình backend."""
 
 from functools import lru_cache
 

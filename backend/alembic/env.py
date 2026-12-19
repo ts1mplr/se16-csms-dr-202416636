@@ -6,8 +6,8 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from app import models  # noqa: F401 - Ä‘Äƒng kÃ½ toÃ n bá»™ SQLAlchemy models
-from app.config import settings
+from app import models  # noqa: F401 - đăng ký các model vào metadata
+from app.core.config import settings
 from app.db.session import Base
 
 config = context.config
@@ -23,7 +23,7 @@ def get_url() -> str:
 
 
 def run_migrations_offline() -> None:
-    """Cháº¡y migration á»Ÿ cháº¿ Ä‘á»™ offline (xuáº¥t SQL)."""
+    """Xuất SQL migration mà không cần kết nối PostgreSQL."""
     url = get_url()
     context.configure(
         url=url,
@@ -59,7 +59,7 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
-    """Cháº¡y migration á»Ÿ cháº¿ Ä‘á»™ online qua asyncpg."""
+    """Chạy migration qua kết nối asyncpg."""
     asyncio.run(run_async_migrations())
 
 

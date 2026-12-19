@@ -5,9 +5,8 @@
 SQLAlchemy không tự làm mới). Nếu lỗi xảy ra giữa chừng (ví dụ: commit vi phạm ràng buộc
 ``UNIQUE``), các entity đã bị sửa vẫn giữ giá trị sai cho tới khi session bị đóng.
 
-Hàm ``transaction`` dưới đây gọi ``expire_all()`` trước khi rollback để buộc session nạp lại
-dữ liệu từ database — cách xử lý tường minh của FastAPI/SQLAlchemy, không cần AOP như
-``@Transactional`` của Spring.
+Hàm ``transaction`` gọi ``expire_all()`` trước khi rollback để lần truy cập tiếp
+theo nạp lại dữ liệu từ PostgreSQL.
 """
 
 import logging

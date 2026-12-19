@@ -1,8 +1,7 @@
 """Kết nối PostgreSQL (SQLAlchemy async) và dependency ``get_db`` của FastAPI.
 
-Đây là toàn bộ "tầng truy cập dữ liệu" hạ tầng: engine, session factory và
-dependency cấp ``AsyncSession`` theo request. Không có lớp Repository dạng
-Spring (``JpaRepository``): các truy vấn cụ thể nằm trong ``app.db.queries``.
+Engine và session factory dùng chung trong tiến trình. Dependency tạo
+``AsyncSession`` cho từng request. Các truy vấn nằm trong ``app.db.queries``.
 """
 
 from collections.abc import AsyncIterator

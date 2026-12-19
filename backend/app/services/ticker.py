@@ -1,4 +1,4 @@
-"""Tác vụ nền thời gian thực (ticker) — thay cho Spring ``@Scheduled``.
+"""Ticker xử lý lịch và phiên đến hạn.
 
 Chạy trong ``lifespan`` của FastAPI bằng ``asyncio.create_task``; mỗi chu kỳ mở
 một ``AsyncSession`` riêng và bọc toàn bộ trong ``transaction(db)``.

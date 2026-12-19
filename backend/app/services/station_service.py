@@ -1,7 +1,6 @@
 """Nghiệp vụ đọc (read model) cho trạm/trụ sạc.
 
-Dùng chung bởi router công khai ``/api/stations`` và router quản trị
-``/api/admin`` — tránh việc router import lẫn nhau như bản cũ.
+Dùng chung bởi router công khai ``/api/stations`` và router quản trị ``/api/admin``.
 """
 
 import unicodedata

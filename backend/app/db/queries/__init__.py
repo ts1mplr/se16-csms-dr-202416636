@@ -1,9 +1,4 @@
-"""Các hàm truy vấn dữ liệu (data access) theo từng bảng.
-
-Đây là tầng FastAPI/SQLAlchemy thuần thay cho Repository Pattern dạng Spring Boot:
-mỗi module là một tập **hàm async** nhận ``AsyncSession`` ở tham số đầu, không phải
-class có state, không cần bean/DI container.
-"""
+"""Các hàm đọc và ghi dữ liệu theo bảng, nhận phiên SQLAlchemy từ bên gọi."""
 
 from . import chargers, payments, reservations, sessions, stations, users
 

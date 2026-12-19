@@ -1,7 +1,4 @@
-"""Kiểm tra kiến trúc FastAPI thuần của backend.
-
-Thay cho ``test_repository_layer.py`` cũ (đã xoá cùng lớp Repository): bảo đảm
-mã nguồn giữ đúng ranh giới tầng và không quay lại mô hình lai Spring Boot.
+"""Kiểm tra ranh giới giữa router, dịch vụ và truy vấn SQLAlchemy.
 
 Quy ước:
 - ``app/db/queries/*`` là nơi chính của các câu truy vấn đọc (``select(...)``).
@@ -52,7 +49,7 @@ class FastApiArchitectureTests(unittest.TestCase):
     def test_repository_layer_removed(self) -> None:
         self.assertFalse(
             (APP_DIR / "repositories").exists(),
-            "app/repositories phải được xoá: kiến trúc dùng app/db/queries thuần FastAPI",
+            "Các mô-đun truy vấn nằm trong app/db/queries",
         )
 
     def test_no_repository_class_instantiation_outside_queries(self) -> None:

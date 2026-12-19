@@ -1,8 +1,4 @@
-"""Dependency dùng chung của FastAPI: session DB & xác thực JWT.
-
-Tương đương ``HandlerInterceptor``/``@PreAuthorize`` của Spring nhưng viết bằng
-``Depends`` natively của FastAPI.
-"""
+"""Dependency FastAPI dùng chung cho session PostgreSQL, xác thực và phân quyền."""
 
 from datetime import datetime, timezone
 from typing import Annotated

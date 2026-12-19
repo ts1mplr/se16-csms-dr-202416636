@@ -1,11 +1,4 @@
-"""Quy tắc hoàn cọc khi huỷ lịch đặt (Strategy Pattern — bản FastAPI thuần).
-
-Trong Spring Boot, mẫu Strategy thường là ``interface RefundStrategy`` +
-``List<RefundStrategy>`` được Spring tự inject. FastAPI không có DI container cho
-collection bean, nên hợp đồng được khai báo bằng ``typing.Protocol`` và các chiến
-lược đăng ký trong một dict — vẫn giữ nguyên tinh thần "thay đổi thuật toán độc lập
-với nơi sử dụng".
-"""
+"""Các chiến lược hoàn cọc triển khai chung giao diện ``RefundStrategy``."""
 
 from collections.abc import Callable
 from decimal import Decimal
