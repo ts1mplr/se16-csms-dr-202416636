@@ -16,6 +16,7 @@
 | GET /api/wallet/payments | Lịch sử giao dịch của người đăng nhập. |
 | GET /api/rewards/me | Trả tiến độ và thời gian thưởng khả dụng. |
 | POST /api/admin/chargers/{id}/status | Quản trị viên đổi tình trạng và ghi lý do. |
+| PATCH /api/chargers/{id} | Quản trị viên cập nhật trạng thái trụ qua cùng bộ xử lý. |
 
 [OpenAPI chạy tại máy dev](http://localhost:8000/api/docs) mô tả cả các thao tác quản trị. Đăng ký hoặc đăng nhập qua POST /api/auth/register và /api/auth/login với username, password. Dùng access_token làm Bearer token. GET /api/auth/me trả số dư và hai bộ đếm theo giây.
 

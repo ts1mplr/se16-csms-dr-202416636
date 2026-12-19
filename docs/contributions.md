@@ -1,6 +1,6 @@
 # Thành viên và đóng góp CSMS
 
-Dự án CSMS của nhóm SE_10 VietCam United dùng GitLab và nhánh chính `main`. Phân công dưới đây ghi nhận vai trò và đầu việc của nhóm. Các mã trong cột đóng góp là mã phân công của nhóm.
+Dự án CSMS dùng GitLab và nhánh chính `main`. Phân công dưới đây ghi nhận vai trò và đầu việc của những người tham gia. Các mã trong cột đóng góp là mã phân công của dự án.
 
 | Thành viên | GitLab | Vai trò | Đóng góp |
 |---|---|---|---|

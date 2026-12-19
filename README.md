@@ -1,7 +1,5 @@
 # CSMS · Quản lý trạm sạc xe điện
 
-Nhóm 10 VietCam United · OOAD · ThS. Lê Tấn Hùng
-
 Ứng dụng giả lập gồm React, FastAPI, PostgreSQL 18 và cổng nạp ví độc lập. Có thể tìm trạm công khai. Để sạc trực tiếp hoặc theo lịch, tài xế phải đăng nhập.
 
 ## Chạy trên Docker Desktop
