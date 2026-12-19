@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     max_reservation_hours: int = 24
     gateway_url: str = "http://localhost:8090"
     gateway_secret: str = "local-demo-only"
+    overpass_url: str = "https://overpass-api.de/api/interpreter"
 
     @property
     def cors_origin_list(self) -> list[str]:

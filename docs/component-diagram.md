@@ -68,3 +68,25 @@ CSMS lưu mã lệnh, tài khoản và số tiền trước khi gọi cổng. Kh
 | Cổng xác nhận thất bại hoặc bị hủy | Đóng lệnh với trạng thái `failed` hoặc `cancelled`. Lần thử mới có mã riêng. |
 
 Ví dụ, ví ban đầu có 20.000 đồng. Hai thông báo thành công của cùng lệnh nạp 80.000 đồng phải cho số dư cuối 100.000 đồng. Việc khóa lệnh và ràng buộc duy nhất trên mã tham chiếu cùng bảo vệ điều kiện này.
+
+## Tra cứu tuyến đường
+
+```mermaid
+sequenceDiagram
+    actor Driver as Tài xế
+    participant Web as React và Leaflet
+    participant API as API trạm
+    participant DB as PostgreSQL
+    participant Routing as Dịch vụ định tuyến A*
+    participant OSM as Dữ liệu đóng gói hoặc Overpass
+    Driver->>Web: Chọn trạm và điểm xuất phát
+    Web->>API: GET /api/stations/{id}/route?lat=...&lon=...
+    API->>DB: Đọc tọa độ trạm
+    API->>Routing: Tính tuyến từ điểm xuất phát đến trạm
+    Routing->>OSM: Đọc đồ thị đường
+    Routing-->>API: Tuyến, khoảng cách và danh sách đường
+    API-->>Web: Kết quả hoặc lỗi
+    Web-->>Driver: Vẽ tuyến và các đoạn tiếp cận
+```
+
+Dữ liệu Hà Nội được đóng gói; ngoài vùng này dịch vụ dùng Overpass trong giới hạn ở [API](api-reference.md#tuyến-đường-đến-trạm). Các đoạn nối đến mạng đường là khoảng cách thẳng.

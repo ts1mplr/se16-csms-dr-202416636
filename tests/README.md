@@ -17,3 +17,7 @@ Trên Linux dùng make test. Tệp test_csms_e2e.py tạo schema riêng, kiểm 
 Cài Playwright cho Python và Microsoft Edge. Chạy `python tests/smoke/browser_ui.py` trên stack dev với tài khoản mẫu user, trụ Hồ Tây rảnh và không có phiên đang chạy. Kiểm thử tạo phiên trên dev và một lệnh nạp bị hủy. Trình duyệt chạy với hồ sơ tạm.
 
 Khi chạy bằng Chromium của Playwright, đặt `CSMS_BROWSER_CHANNEL` thành chuỗi rỗng. Dùng `CSMS_UI_URL` nếu giao diện dev có địa chỉ khác. URL trả về từ gateway và URL thanh toán phải mở được từ trình duyệt. Đặt `CSMS_EVIDENCE_DIR` thành thư mục đầu ra nếu cần chụp ảnh trong lúc smoke test. Xem [nội dung từng ảnh](../docs/evidence/README.md).
+
+## Unit frontend và tuyến đường
+
+`docker compose build frontend` chạy `npm test` và build TypeScript/Vite trong giai đoạn build. Nếu có Node cài sẵn, có thể chạy `npm test` và `npm run build` tại `frontend/app`. Backend unit gồm [test định tuyến](../backend/tests/test_routing.py); frontend unit gồm [test các đoạn đường](../frontend/app/tests/route-steps.test.mjs). Các unit này không thay thế kiểm tra thủ công TC01-R1–R3 trên bản đồ.

@@ -4,13 +4,41 @@ from math import cos, radians, sin
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
+from pydantic import BaseModel
 
 from ..db import queries
 from ..deps import DbSession
 from ..schemas import StationDetailOut, StationOut
-from ..services import station_service
+from ..services import station_service, routing
 
 router = APIRouter(prefix="/api/stations", tags=["stations"])
+
+class RouteStep(BaseModel):
+    name: str
+    distance_m: float
+
+
+class StationRouteOut(BaseModel):
+    coordinates: list[tuple[float, float]]
+    origin: tuple[float, float]
+    destination: tuple[float, float]
+    distance_m: float
+    access_distance_m: float
+    origin_access_m: float
+    destination_access_m: float
+    steps: list[RouteStep]
+
+
+@router.get("/{station_id}/route", response_model=StationRouteOut)
+async def station_route(station_id: int, db: DbSession,
+                        lat: float = Query(ge=-90, le=90),
+                        lon: float = Query(ge=-180, le=180)):
+    station = await queries.stations.get_station(db, station_id)
+    if station is None:
+        raise HTTPException(404, "Không tìm thấy trạm sạc.")
+    destination = (float(station.lat), float(station.lon))
+    await db.rollback()
+    return await routing.find_route((lat, lon), destination)
 
 
 @router.get("", response_model=list[StationOut])

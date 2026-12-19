@@ -10,3 +10,5 @@ Dựng stack dev trống, chạy unit, bộ tích hợp nghiệp vụ, mô phỏ
 | UI | Playwright và kiểm tra thủ công | Dùng tài khoản dev, ghi riêng ca tự động và các dòng kiểm tra thủ công. |
 
 Khi kết thúc, ghi phiên bản, môi trường, nhóm đạt, nhóm còn chờ và mọi phát hiện vào [báo cáo thực thi](test-execution-report.md). Dùng [ma trận](traceability-matrix.md) để chọn ca và [hồi quy](../tests/regression-checklist.md) để ghi lần chạy.
+
+Kiểm tra thêm TC01-R1–R4 cho định tuyến, gồm unit backend/frontend và kiểm tra bản đồ thực tế. Ghi rõ kết quả và ảnh chụp của từng ca.

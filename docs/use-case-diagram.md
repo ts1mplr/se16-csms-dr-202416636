@@ -21,7 +21,7 @@ Hình 3.2. Các mục tiêu của tác nhân khi tương tác với CSMS
 | Thành phần | Đặc tả |
 |---|---|
 | Điều kiện | Tài xế cần chọn trụ phù hợp với lộ trình. |
-| Luồng chính | Nhập địa chỉ hoặc cho phép dùng vị trí. Hệ thống trả danh sách trạm. Tài xế chọn trạm, xem giá và lịch từng trụ. |
+| Luồng chính | Nhập địa chỉ hoặc cho phép dùng vị trí. Hệ thống trả danh sách trạm. Tài xế chọn trạm, xem giá và lịch từng trụ. Tài xế có thể dùng GPS hoặc chọn điểm xuất phát trên bản đồ để nhận tuyến đường A* và khoảng cách. |
 | Ngoại lệ | Nếu thiếu vị trí, chuyển sang tìm theo địa chỉ. Khi không còn trụ rảnh, hiển thị khung giờ sau. |
 | Kết quả | Tài xế biết khoảng thời gian có thể chọn. Việc xem lịch chưa giữ chỗ. |
 

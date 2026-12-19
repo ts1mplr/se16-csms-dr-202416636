@@ -7,4 +7,4 @@
 | BUG-03 | Giờ đặt mặc định có thể bỏ qua mốc nửa giờ gần nhất. | Unit frontend kiểm tra năm đầu vào, gồm sát mốc phút 30 và qua nửa đêm. |
 | BUG-04 | Một mô-đun khởi tạo dữ liệu tự import chính nó và báo lỗi vòng lặp. | Backend dùng `app.db.session` cho ORM và `app.core.config` cho cấu hình. Kiểm tra import FastAPI, khởi tạo DB và Alembic sau khi dọn các đường dẫn cũ. |
 
-[Kết quả thực thi](test-execution-report.md) · [Ca nghiệm thu](functional-test-cases.md) · [Ảnh chạy trên stack dev](evidence/README.md)
+[Kết quả thực thi](test-execution-report.md) · [Ca nghiệm thu](functional-test-cases.md) · [Ảnh kiểm thử](evidence/README.md)

@@ -28,3 +28,18 @@ Mở [bản đồ](http://localhost:5173), [API](http://localhost:8000/api/docs)
 Compose dev mặc định dùng volume `<project>_db_data_v2`, riêng với volume của lược đồ cũ. Có thể đặt `CSMS_DB_VOLUME` trong `.env` để dùng một volume tương thích khác. Nếu muốn chạy trên một cơ sở dữ liệu mới, chọn tên volume chưa tồn tại. Volume cũ và dữ liệu hiện có vẫn được giữ để phục vụ sao lưu hoặc migration.
 
 Backend kiểm tra lược đồ trước khi khởi tạo và dừng với danh sách cột/bảng còn thiếu nếu phát hiện schema không tương thích. Xem [hướng dẫn triển khai](docs/deployment-guide.md).
+
+## Tìm đường bằng A*
+
+Chọn trạm, rồi chọn **Từ vị trí của tôi** hoặc **Chọn điểm trên bản đồ**. Đường màu xanh thể hiện tuyến ô tô ngắn nhất trên mạng đường; danh sách đường và tổng khoảng cách của tuyến nằm trong chi tiết trạm. Các đoạn nối vị trí tới đường được vẽ nét đứt và không tính vào tổng khoảng cách hiển thị.
+
+Backend dùng A* với trọng số độ dài từng đoạn đường (Haversine), heuristic là khoảng cách đường chim bay. Đồ thị có hướng xét chiều đường, giới hạn truy cập và cấm rẽ theo nút giao. Tối ưu theo quãng đường, không tính giao thông trực tiếp; giới hạn dữ liệu gồm các hạn chế theo thời gian và cấm rẽ qua nhiều đường. Vị trí xuất phát và trạm được chiếu lên đoạn đường gần nhất, kể cả giữa hai nút. Nếu không có tuyến kết nối, hệ thống mở rộng tới mạng đường chính có thể tiếp cận. Các đoạn nối chỉ là khoảng cách thẳng ước lượng, có thể phải tiếp cận bằng đường đi bộ thực tế.
+
+Nguồn dữ liệu © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), giấy phép ODbL. Dữ liệu Hà Nội được trích xuất từ [Geofabrik](https://download.geofabrik.de/asia/vietnam/) và đóng gói trong backend. Ngoài vùng này, backend truy vấn [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) theo khung vùng đã làm tròn, giới hạn 35 km đường chim bay. Có thể cấu hình OVERPASS_URL. Nếu không có dữ liệu hoặc dịch vụ không phản hồi, giao diện báo lỗi.
+
+Để cập nhật dữ liệu địa phương, tải tệp Vietnam OSM PBF từ Geofabrik, cài Python package osmium, rồi chạy:
+
+~~~sh
+python scripts/extract-hanoi-roads.py vietnam.osm.pbf backend/app/data/hanoi-roads.json.gz
+docker compose up -d --build
+~~~

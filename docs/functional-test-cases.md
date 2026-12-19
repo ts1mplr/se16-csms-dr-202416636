@@ -30,3 +30,14 @@ Các bảng sau mô tả kết quả mong đợi của thiết kế. Mỗi ca d�
 ## Đối chiếu yêu cầu chất lượng
 
 TC03–05 kiểm tra NFR01. TC02 và TC17 kiểm tra NFR02. TC08 kiểm tra NFR03. TC13–16 kiểm tra NFR04. Với NFR05, đối chiếu số dư đầu kỳ và tổng giao dịch thành công với số dư cuối kỳ, sau đó tính lại thưởng từ từng biên nhận.
+
+## Bổ sung UC01: tuyến đường
+
+| Mã | Tình huống và thao tác | Kết quả cần quan sát |
+|---|---|---|
+| TC01-R1 | Chọn trạm và điểm xuất phát trong vùng Hà Nội. | Hiện tuyến đường ô tô, danh sách đường và khoảng cách; có thể xóa tuyến. |
+| TC01-R2 | Chọn điểm nằm ngoài đường ô tô. | Vẽ đoạn tiếp cận nét đứt; khoảng cách đường ô tô không cộng đoạn tiếp cận. |
+| TC01-R3 | Gọi API với trạm không tồn tại, tọa độ sai hoặc không có tuyến. | Nhận lỗi tương ứng; giao diện thông báo lỗi khi yêu cầu thất bại. |
+| TC01-R4 | Kiểm tra đường một chiều và cấm rẽ trong dữ liệu thử. | Tuyến tuân theo chiều và hạn chế rẽ được hỗ trợ; xem [unit định tuyến](../backend/tests/test_routing.py). |
+
+Các ca trên mô tả kỳ vọng hiện tại; kết quả của đợt chạy cũ không tự động chứng minh các ca mới.

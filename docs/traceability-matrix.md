@@ -4,7 +4,7 @@
 
 | Mục tiêu | Quy tắc | Chức năng | Ca sử dụng | Ca kiểm thử |
 |---|---|---|---|---|
-| BR01 | BRL03 | FR01 | UC01 | TC01 |
+| BR01 | BRL03 | FR01 | UC01 | TC01, [unit A*](../backend/tests/test_routing.py) |
 | BR02 | BRL01–07 | FR02–05 | UC02–05 | TC02–10, TC17 |
 | BR03 | BRL05–08, 10 | FR03–07 | UC02–07 | TC06–14 |
 | BR04 | BRL08–09 | FR05, FR07 | UC05, UC07 | TC11–13 |

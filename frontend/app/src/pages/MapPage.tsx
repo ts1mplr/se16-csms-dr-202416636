@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, api, errorMessage } from '../api/client'
-import type { Charger, SessionInfo, Station, StationDetail } from '../api/types'
+import type { Charger, MapPoint, SessionInfo, Station, StationDetail, StationRoute } from '../api/types'
 import ChargerCard from '../components/ChargerCard'
 import ReservationDialog from '../components/ReservationDialog'
 import StationMap from '../components/StationMap'
@@ -9,6 +9,7 @@ import { useAuth } from '../context/AuthContext'
 import { usePolling } from '../hooks/usePolling'
 import type { StoredSession } from '../lib/activeSession'
 import { formatDuration, formatTime, formatVnd } from '../lib/format'
+import { formatRouteDistance, routeDisplaySteps } from '../lib/routeSteps'
 
 interface Flash {
     kind: 'error' | 'success'
@@ -30,6 +31,35 @@ export default function MapPage() {
     const [active, setActive] = useState<StoredSession | null>(null)
     const [bill, setBill] = useState<SessionInfo | null>(null)
     const [now, setNow] = useState(() => Date.now())
+    const [routeOrigin, setRouteOrigin] = useState<MapPoint | null>(null)
+    const [pickingOrigin, setPickingOrigin] = useState(false)
+    const [routeState, setRouteState] = useState<{key: string; route?: StationRoute; error?: string} | null>(null)
+    const routeKey = selectedId !== null && routeOrigin ? selectedId + ':' + routeOrigin.join(',') : null
+    const route = routeState?.key === routeKey ? routeState?.route : undefined
+    const routeError = routeState?.key === routeKey ? routeState?.error : undefined
+    const routeLoading = routeKey !== null && routeState?.key !== routeKey
+
+    useEffect(() => {
+        if (!routeKey || !routeOrigin || selectedId === null) return
+        let cancelled = false
+        const params = new URLSearchParams({lat: String(routeOrigin[0]), lon: String(routeOrigin[1])})
+        api<StationRoute>(`/stations/${selectedId}/route?${params}`)
+            .then(result => { if (!cancelled) setRouteState({key: routeKey, route: result}) })
+            .catch(error => { if (!cancelled) setRouteState({key: routeKey, error: errorMessage(error)}) })
+        return () => { cancelled = true }
+    }, [routeKey, selectedId, routeOrigin])
+
+    const locateForRoute = () => {
+        setPickingOrigin(false)
+        if (!navigator.geolocation) {
+            setFlash({kind: 'error', text: 'Thiết bị không hỗ trợ định vị. Hãy chọn điểm xuất phát trên bản đồ.'})
+            return
+        }
+        navigator.geolocation.getCurrentPosition(position => {
+            setRouteState(null)
+            setRouteOrigin([position.coords.latitude, position.coords.longitude])
+        }, () => setFlash({kind: 'error', text: 'Không lấy được vị trí. Hãy chọn điểm xuất phát trên bản đồ.'}), {timeout: 10000})
+    }
 
     useEffect(() => {
         const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -113,12 +143,10 @@ export default function MapPage() {
         return stations.find((station) => station.id === selectedId) ?? detail?.station ?? null
     }, [selectedId, stations, detail])
 
-    const [deadline, setDeadline] = useState<string | null>(null)
     const checkSession = useCallback(async () => {
         if (!active || !user) return
         try {
             const info = await api<SessionInfo>('/sessions/' + active.id)
-            setDeadline(info.deadline)
             if (info.status === 'completed') {
                 setBill(info)
                 setActive(null)
@@ -161,7 +189,6 @@ export default function MapPage() {
                 startTime: session.start_time,
                 pricePerHour: session.price_per_hour ?? selectedStation?.price_per_hour ?? 0,
             }
-            setDeadline(session.deadline)
             setActive(stored)
             setFlash({ kind: 'success', text: 'Đã bắt đầu phiên sạc.' })
             await fetchDetail()
@@ -223,6 +250,13 @@ export default function MapPage() {
                     stations={stations}
                     selected={selectedStation}
                     onSelect={(station) => setSelectedId(station ? station.id : null)}
+                    route={route}
+                    origin={routeOrigin}
+                    onPickOrigin={pickingOrigin ? (point) => {
+                        setRouteOrigin(point)
+                        setRouteState(null)
+                        setPickingOrigin(false)
+                    } : undefined}
                 />
 
                 {flash && (
@@ -274,7 +308,7 @@ export default function MapPage() {
                                 </span>
                             </div>
                             <p className="mt-1 text-xs text-amber-700">
-                                {active.stationAddress} · tạm tính {formatVnd(activeEstimate)} {deadline && (" · Dự kiến dừng " + formatTime(deadline))}
+                                {active.stationAddress} · tạm tính {formatVnd(activeEstimate)}
                             </p>
                             <div className="mt-2 flex gap-2">
                                 <button
@@ -309,6 +343,27 @@ export default function MapPage() {
                                     {formatVnd(selectedStation.price_per_hour)} / giờ · {selectedStation.charger_count} trụ
                                 </p>
                             </div>
+
+                            <section className="space-y-3 rounded-xl border border-sky-200 bg-sky-50 p-4">
+                                <h3 className="font-semibold text-slate-900">Đường đi ngắn nhất đến trạm</h3>
+                                <div className="flex flex-wrap gap-2">
+                                    <button type="button" onClick={locateForRoute} className="rounded-lg bg-sky-700 px-3 py-2 text-sm text-white">Từ vị trí của tôi</button>
+                                    <button type="button" onClick={() => setPickingOrigin(!pickingOrigin)} className="rounded-lg border border-sky-300 bg-white px-3 py-2 text-sm text-sky-800">{pickingOrigin ? 'Hủy chọn điểm' : 'Chọn điểm trên bản đồ'}</button>
+                                    {routeOrigin && <button type="button" onClick={() => { setRouteOrigin(null); setRouteState(null); setPickingOrigin(false) }} className="text-sm text-slate-600 underline">Xóa lộ trình</button>}
+                                </div>
+                                {pickingOrigin && <p className="text-sm text-sky-800">Bấm vào một vị trí xuất phát trên bản đồ.</p>}
+                                {routeLoading && <p role="status" className="text-sm text-slate-600">Đang tính đường đi A*…</p>}
+                                {routeError && <p role="alert" className="text-sm text-rose-700">{routeError}</p>}
+                                {route && <>
+                                    <p className="text-2xl font-bold text-sky-900">{formatRouteDistance(route.distance_m)}</p>
+                                    <p className="text-xs text-slate-600">Quãng đường tính theo tuyến ô tô màu xanh.</p>
+                                    {route.distance_m === 0 && <p className="text-sm text-slate-600">Hai vị trí được ghép vào cùng điểm trên mạng đường.</p>}
+                                    <ol className="max-h-48 list-decimal space-y-2 overflow-y-auto pl-5 text-sm text-slate-800">
+                                        {routeDisplaySteps(route.steps, route.distance_m).map((step, index) => <li key={index}><span className="font-medium">{step.name}</span> · {formatRouteDistance(step.distance_m)}</li>)}
+                                    </ol>
+                                    <p className="text-xs text-slate-600">Dữ liệu © OpenStreetMap</p>
+                                </>}
+                            </section>
 
                             {detail ? (
                                 <div className="space-y-3">

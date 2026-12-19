@@ -1,11 +1,12 @@
 # Giao diện dịch vụ
 
-## Hợp đồng API đề xuất
+## Hợp đồng API hiện tại
 
 | Phương thức và đường dẫn | Dữ liệu vào và kết quả chính |
 |---|---|
 | GET /api/stations | Vị trí hoặc địa chỉ. Trả trạm và giá. |
 | GET /api/stations/{id} | Trả trụ, trạng thái và lịch khả dụng. |
+| GET /api/stations/{id}/route?lat=...&lon=... | Tính đường ngắn nhất bằng A*, trả tọa độ tuyến, khoảng cách theo mét và các đoạn đường. |
 | POST /api/reservations | Trụ, giờ bắt đầu và kết thúc. Trả mã lịch và cọc. |
 | POST /api/reservations/{id}/cancel | Kiểm tra chủ lịch, trả số tiền hoàn. |
 | POST /api/sessions/start | Mã trụ. Trả phiên và thời điểm dừng dự kiến. |
@@ -14,7 +15,7 @@
 | POST /api/wallet/webhook | Nhận xác nhận từ cổng, xử lý một lần. |
 | GET /api/wallet/payments | Lịch sử giao dịch của người đăng nhập. |
 | GET /api/rewards/me | Trả tiến độ và thời gian thưởng khả dụng. |
-| PATCH /api/chargers/{id} | Quản trị viên đổi tình trạng và ghi lý do. |
+| POST /api/admin/chargers/{id}/status | Quản trị viên đổi tình trạng và ghi lý do. |
 
 [OpenAPI chạy tại máy dev](http://localhost:8000/api/docs) mô tả cả các thao tác quản trị. Đăng ký hoặc đăng nhập qua POST /api/auth/register và /api/auth/login với username, password. Dùng access_token làm Bearer token. GET /api/auth/me trả số dư và hai bộ đếm theo giây.
 
@@ -25,3 +26,14 @@
 - UC07 dùng GET /api/reservations/me, /api/sessions/me và hai API ví, thưởng trong bảng.
 - UC09 nhận status offline hoặc available cùng reason. POST /api/admin/chargers/{id}/status dùng cùng bộ xử lý.
 - Lỗi 401 khi chưa đăng nhập, 402 khi thiếu nguồn chi trả, 403 khi không có quyền, 409 khi xung đột và 422 khi dữ liệu sai.
+
+## Tuyến đường đến trạm
+
+API tuyến đường công khai, nhận `lat`, `lon` bắt buộc là tọa độ xuất phát và lấy tọa độ đích từ trạm. Tọa độ trả về theo thứ tự `[lat, lon]`.
+
+- `coordinates` là các điểm trên đường ô tô; `origin`, `destination` là vị trí thực tế.
+- `distance_m` là độ dài đường ô tô. `origin_access_m`, `destination_access_m` là khoảng cách thẳng từ vị trí thực tế đến mạng đường; `access_distance_m` là tổng hai đoạn này, không nằm trong `distance_m`.
+- `steps` gồm tên đường `name` và độ dài `distance_m`. Giao diện gộp các đoạn không tên vào đường lân cận khi hiển thị.
+- 404 khi không có trạm hoặc không tìm được tuyến; 422 khi tọa độ không hợp lệ hoặc vượt giới hạn ngoài vùng Hà Nội; 503 khi nguồn Overpass không sẵn sàng.
+
+Backend dùng dữ liệu Hà Nội đóng gói hoặc truy vấn Overpass ngoài vùng này, với giới hạn 35 km đường chim bay và chênh lệch kinh độ tối đa 0,5 độ. Xem [nguồn và giấy phép](../backend/app/data/README.md) và [mô tả định tuyến](../README.md).

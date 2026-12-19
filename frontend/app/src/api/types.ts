@@ -122,3 +122,15 @@ export interface ChargerStatusResult {
     stopped_sessions: number
     refunded_reservations: number
 }
+export type MapPoint = [number, number]
+
+export interface StationRoute {
+    coordinates: MapPoint[]
+    origin: MapPoint
+    destination: MapPoint
+    distance_m: number
+    access_distance_m: number
+    origin_access_m: number
+    destination_access_m: number
+    steps: { name: string; distance_m: number }[]
+}

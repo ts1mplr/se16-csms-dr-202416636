@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import L from 'leaflet'
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
-import type { Station } from '../api/types'
+import { CircleMarker, MapContainer, Marker, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet'
+import type { MapPoint, Station, StationRoute } from '../api/types'
 import { formatVnd } from '../lib/format'
 
 function buildIcon(active: boolean): L.DivIcon {
@@ -36,20 +36,44 @@ function FlyToStation({ station }: { station: Station | null }) {
     return null
 }
 
-function MapClickHandler({ onDeselect }: { onDeselect: () => void }) {
+function MapClickHandler({ onClick }: { onClick: (point: MapPoint) => void }) {
     useMapEvents({
-        click: () => onDeselect(),
+        click: (event) => onClick([event.latlng.lat, event.latlng.lng]),
     })
     return null
+}
+
+function RouteOverlay({ route }: { route: StationRoute }) {
+    const map = useMap()
+    useEffect(() => {
+        map.fitBounds(L.latLngBounds([route.origin, ...route.coordinates, route.destination]), {padding: [35, 35], maxZoom: 17})
+    }, [map, route])
+    return <>
+        <Polyline positions={route.coordinates} pathOptions={{color: '#0757d5', weight: 6, opacity: .9}} />
+        <Polyline positions={[route.origin, route.coordinates[0]]} pathOptions={{color: '#64748b', dashArray: '7 7', weight: 3}} />
+        <Polyline positions={[route.coordinates[route.coordinates.length - 1], route.destination]} pathOptions={{color: '#64748b', dashArray: '7 7', weight: 3}} />
+        <CircleMarker center={route.origin} radius={8} pathOptions={{color: 'white', fillColor: '#0757d5', fillOpacity: 1}}>
+            <Popup>Vị trí xuất phát thực tế</Popup>
+        </CircleMarker>
+        {route.origin_access_m > 1 && <CircleMarker center={route.coordinates[0]} radius={7} pathOptions={{color: 'white', fillColor: '#0d9488', fillOpacity: 1}}>
+            <Popup>Điểm lên đường ô tô</Popup>
+        </CircleMarker>}
+        {route.destination_access_m > 1 && <CircleMarker center={route.coordinates[route.coordinates.length - 1]} radius={7} pathOptions={{color: 'white', fillColor: '#0d9488', fillOpacity: 1}}>
+            <Popup>Điểm xuống đường ô tô</Popup>
+        </CircleMarker>}
+    </>
 }
 
 interface Props {
     stations: Station[]
     selected: Station | null
     onSelect: (station: Station | null) => void
+    route?: StationRoute | null
+    origin?: MapPoint | null
+    onPickOrigin?: (point: MapPoint) => void
 }
 
-export default function StationMap({ stations, selected, onSelect }: Props) {
+export default function StationMap({ stations, selected, onSelect, route, origin, onPickOrigin }: Props) {
     return (
         <MapContainer
             center={[21.0285, 105.8542] as [number, number]}
@@ -62,7 +86,9 @@ export default function StationMap({ stations, selected, onSelect }: Props) {
                 url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
             <FlyToStation station={selected} />
-            <MapClickHandler onDeselect={() => onSelect(null)} />
+            <MapClickHandler onClick={(point) => onPickOrigin ? onPickOrigin(point) : route ? undefined : onSelect(null)} />
+            {route && <RouteOverlay route={route} />}
+            {!route && origin && <CircleMarker center={origin} radius={8} pathOptions={{color: 'white', fillColor: '#0757d5', fillOpacity: 1}}><Popup>Điểm xuất phát</Popup></CircleMarker>}
             {stations.map((station) => (
                 <Marker
                     key={station.id}

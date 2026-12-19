@@ -7,6 +7,7 @@ Chạy trên stack dev với dữ liệu thử nghiệm. Ghi commit, ngày, môi
 | [ ] Dựng từ mã nguồn | Build Compose, kiểm tra `/api/health` và `/api/stations`. | Nginx phục vụ UI/API, PostgreSQL có đủ lược đồ và dữ liệu seed, gateway nhận được lệnh. |
 | [ ] Unit và kiến trúc | Chạy `python -m unittest discover -s tests -v` trong backend. | Mọi test thành công, gồm làm tròn phí, chính sách cọc, Observer và ranh giới các tầng. |
 | [ ] Tra cứu và quyền | TC01–02, TC17 và kiểm tra trang admin với tài khoản thường. | Tìm được trạm, trả đúng lịch, chặn truy cập thiếu đăng nhập hoặc sai chủ. |
+| [ ] Tuyến đường | TC01-R1–R4, unit định tuyến backend và frontend. | Tuyến, khoảng cách, đoạn tiếp cận và lỗi khớp API; tuân theo chiều đường và cấm rẽ được hỗ trợ. |
 | [ ] Lịch và cọc | TC03–04, TC06–07, TC10. | Chặn lịch trùng, cho hai khung giờ nối nhau, thu một khoản cọc, hoàn đúng ngưỡng và giữ cọc khi vắng mặt. |
 | [ ] Phiên và bàn giao | TC05, TC08–09. | Chặn phiên đồng thời, sạc được trước lượt sau và tính phí đến đúng giờ bàn giao. |
 | [ ] Quyết toán và thưởng | TC11–13. | Ví 0 vẫn dùng được thưởng, các mốc thưởng và phần dư chính xác, dừng lặp trả một biên nhận. |

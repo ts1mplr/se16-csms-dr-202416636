@@ -53,7 +53,7 @@ Thời điểm hết lịch kết thúc quyền ưu tiên. Thời điểm kết 
 
 | Mã | Chức năng | Đầu ra có thể kiểm tra |
 |---|---|---|
-| FR01 | Tìm trạm theo vị trí hoặc địa chỉ và xem lịch. | Trạm, giá giờ, trạng thái và khung giờ từng trụ. |
+| FR01 | Tìm trạm theo vị trí hoặc địa chỉ, xem lịch và tính đường đi ngắn nhất đến trạm. | Trạm, giá giờ, lịch từng trụ, tuyến A*, danh sách đường và khoảng cách. |
 | FR02 | Xác thực tài khoản và kiểm tra quyền. | Danh tính, vai trò và quyền trên tài nguyên cụ thể. |
 | FR03 | Tạo hoặc hủy lịch. | Mã lịch, khung giờ, số cọc và khoản hoàn. |
 | FR04 | Mở và theo dõi phiên. | Chủ phiên, thời điểm bắt đầu và mốc dừng dự kiến. |
