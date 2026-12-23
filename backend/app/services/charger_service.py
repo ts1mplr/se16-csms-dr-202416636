@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import queries, transaction
@@ -30,9 +29,7 @@ async def set_offline(db: AsyncSession, charger_id: int, reason: str) -> tuple[C
     """
     from .ticker import synchronize
     await synchronize(db)
-    charger = await db.scalar(
-        select(Charger).where(Charger.id == charger_id).with_for_update()
-    )
+    charger = await queries.chargers.get_charger(db, charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
     if charger.status == "offline":
@@ -76,9 +73,7 @@ async def set_available(db: AsyncSession, charger_id: int, reason: str) -> Charg
     """Mở lại trụ (available) và đồng bộ trạng thái theo phiên sạc thực tế."""
     from .ticker import synchronize
     await synchronize(db)
-    charger = await db.scalar(
-        select(Charger).where(Charger.id == charger_id).with_for_update()
-    )
+    charger = await queries.chargers.get_charger(db, charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
     if charger.status == "offline":

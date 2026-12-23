@@ -18,7 +18,10 @@ with httpx.Client(base_url="http://frontend/api/", timeout=15) as client:
         assert order["status"] == "pending"
         assert client.get("auth/me", headers=headers).json()["balance"] == 0
         url = "http://gateway:8090" + urlsplit(order["url"]).path
-        assert client.get(url).raise_for_status().text
+        assert "50.000 ₫" in client.get(url).raise_for_status().text
+        altered = url.replace("/50000/", "/50001/")
+        invalid = client.get(altered)
+        assert invalid.status_code == 403 and "Quay lại CSMS" in invalid.text
         for _ in range(2):
             assert "href=" in client.post(url, data={"status": status}).raise_for_status().text
         history = client.get("wallet/payments", headers=headers).json()

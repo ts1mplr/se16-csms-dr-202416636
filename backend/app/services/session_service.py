@@ -3,12 +3,10 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import select
 
 from ..db import queries, transaction
 from ..db.queries.coordination import active_for_user
 from ..db.transaction import after_commit
-from ..models import Charger
 from .pricing import money
 from .session_events import SessionSettled, notify_settlement
 
@@ -54,16 +52,20 @@ async def committed_cost(db, account, now):
 async def start_session(db, charger_id, user):
     from .ticker import synchronize
     await synchronize(db)
-    charger = await db.scalar(select(Charger).where(Charger.id == charger_id).with_for_update())
+    charger = await queries.chargers.get_charger(db, charger_id, for_update=True)
     if not charger:
         raise HTTPException(404, "Không tìm thấy trụ.")
-    if charger.status != "available" or await active_for_user(db, user.id):
-        raise HTTPException(409, "Trụ không khả dụng hoặc bạn đang có phiên khác.")
+    if await active_for_user(db, user.id):
+        raise HTTPException(409, "Bạn đang có phiên sạc khác.")
+    if charger.status == "offline":
+        raise HTTPException(409, "Trụ đang bảo trì hoặc gặp sự cố.")
+    if charger.status != "available":
+        raise HTTPException(409, "Trụ đang được người khác sử dụng.")
     now = datetime.now(timezone.utc)
     reserved = await queries.reservations.get_reservation_in_window(db, charger_id, now)
     if reserved and reserved.user_id != user.id:
         raise HTTPException(409, "Trụ đang được giữ cho người khác.")
-    if not reserved and not (user.balance or user.bonus_seconds):
+    if not (user.balance or user.bonus_seconds or (reserved and reserved.deposit_amount)):
         raise HTTPException(402, "Bạn đã hết cả tiền và thời gian thưởng.")
     price = reserved.price_per_hour if reserved else await get_price_per_hour(db, charger)
     async with transaction(db):
@@ -85,7 +87,7 @@ async def stop_session(db, session_id, user):
         raise HTTPException(403, "Phiên thuộc tài khoản khác.")
     async with transaction(db):
         if session.status == "charging":
-            charger = await db.scalar(select(Charger).where(Charger.id == session.charger_id).with_for_update())
+            charger = await queries.chargers.get_charger(db, session.charger_id, for_update=True)
             await settle_session(db, charger, session, datetime.now(timezone.utc))
     return session
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import BaseModel
 
 from ..db import queries
-from ..deps import DbSession
+from ..deps import DbSession, OptionalUser, ResourceId
 from ..schemas import StationDetailOut, StationOut
 from ..services import station_service, routing
 
@@ -30,7 +30,7 @@ class StationRouteOut(BaseModel):
 
 
 @router.get("/{station_id}/route", response_model=StationRouteOut)
-async def station_route(station_id: int, db: DbSession,
+async def station_route(station_id: ResourceId, db: DbSession,
                         lat: float = Query(ge=-90, le=90),
                         lon: float = Query(ge=-180, le=180)):
     station = await queries.stations.get_station(db, station_id)
@@ -58,8 +58,8 @@ async def list_stations(
 
 
 @router.get("/{station_id}", response_model=StationDetailOut)
-async def station_detail(station_id: int, db: DbSession) -> StationDetailOut:
+async def station_detail(station_id: ResourceId, db: DbSession, user: OptionalUser) -> StationDetailOut:
     station = await queries.stations.get_station(db, station_id)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
-    return await station_service.build_station_detail(db, station)
+    return await station_service.build_station_detail(db, station, user.id if user else None)

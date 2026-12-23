@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field
 
 ChargerStatus = Literal["available", "charging", "offline"]
 
@@ -41,7 +41,7 @@ class ChangePasswordIn(BaseModel):
 
 
 class TopUpIn(BaseModel):
-    amount: int = Field(gt=0, le=100_000_000)
+    amount: int = Field(strict=True, gt=0, le=100_000_000)
 
 
 # --------------------------------- Station ---------------------------------
@@ -63,6 +63,7 @@ class ChargerOut(BaseModel):
     status: str
     is_charging: bool
     reserved_now: bool
+    reserved_for_me: bool = False
     next_reservation: ReservationBrief | None = None
     reservations: list[ReservationBrief] = []
     active_session: ActiveSessionBrief | None = None
@@ -88,9 +89,9 @@ class StationDetailOut(BaseModel):
 
 # ------------------------------- Reservation -------------------------------
 class ReservationCreateIn(BaseModel):
-    charger_id: int
-    start_time: datetime
-    end_time: datetime
+    charger_id: int = Field(strict=True, gt=0, le=2**63 - 1)
+    start_time: AwareDatetime
+    end_time: AwareDatetime
 
 
 class ReservationOut(BaseModel):
@@ -110,7 +111,7 @@ class ReservationOut(BaseModel):
 
 # --------------------------------- Session ---------------------------------
 class SessionStartIn(BaseModel):
-    charger_id: int
+    charger_id: int = Field(strict=True, gt=0, le=2**63 - 1)
 
 
 class SessionOut(BaseModel):
@@ -128,6 +129,7 @@ class SessionOut(BaseModel):
     station_address: str | None = None
     price_per_hour: float | None = None
     reservation_id: int | None
+    deposit_amount: float = 0
     paid_seconds: int
     used_bonus: int
     earned_bonus: int
@@ -135,6 +137,14 @@ class SessionOut(BaseModel):
     refund_amount: float = 0
     processed_at: datetime | None = None
     deadline: datetime | None = None
+    deadline_reason: Literal["funds", "handover"] | None = None
+
+    @computed_field
+    @property
+    def additional_charge(self) -> float | None:
+        if self.status != "completed":
+            return None
+        return max(0, self.total_amount - self.deposit_amount)
 
 
 class PaymentOut(BaseModel):
@@ -156,6 +166,7 @@ class PaymentOut(BaseModel):
 
 # ---------------------------------- Admin ----------------------------------
 class AdminStationIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     address: str = Field(min_length=3, max_length=255)
     lat: Decimal = Field(ge=Decimal("-90"), le=Decimal("90"))
     lon: Decimal = Field(ge=Decimal("-180"), le=Decimal("180"))
@@ -163,10 +174,12 @@ class AdminStationIn(BaseModel):
 
 
 class AdminChargerIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     code: str = Field(min_length=1, max_length=50)
 
 
 class ChargerStatusIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
     reason: str = Field(default="Điều chỉnh vận hành", min_length=1, max_length=255)
     status: Literal["available", "offline"]
 

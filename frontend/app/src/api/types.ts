@@ -44,6 +44,7 @@ export interface Charger {
     status: ChargerStatus
     is_charging: boolean
     reserved_now: boolean
+    reserved_for_me: boolean
     next_reservation: ReservationBrief | null
     reservations?: ReservationBrief[]
     active_session: ActiveSessionBrief | null
@@ -81,8 +82,11 @@ export interface SessionInfo {
     price_per_hour: number | null
     refund_amount: number
     processed_at: string | null
+    deadline_reason: "funds" | "handover" | null
     deadline: string | null
     reservation_id: number | null
+    deposit_amount: number
+    additional_charge: number | null
     paid_seconds: number
     used_bonus: number
     earned_bonus: number

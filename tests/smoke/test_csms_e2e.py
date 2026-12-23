@@ -80,7 +80,16 @@ async def exercise(client, factory, settlements):
     x, y = [c["id"] for c in detail["chargers"]][:2]
     await start(None, x, 401)
     await start(empty, x, 402)
-    await reserve(empty, x, 120, code=402)
+    insufficient = await reserve(empty, x, 120, code=402)
+    assert "còn thiếu 40.000 ₫" in insufficient["detail"]
+    for invalid in (0, -1, 1.5, "abc", True, 200000000):
+        failure = await call("/wallet/topup", a, {"amount": invalid}, 422)
+        assert "Số tiền" in failure["detail"]
+    assert "Vĩ độ" in (await call(f"/stations/{station['id']}/route?lat=abc&lon=105", code=422))["detail"]
+    await call("/sessions/999999", a, code=404)
+    await call("/sessions/999999999999999999999999", a, code=422)
+    ambiguous = await call("/reservations", a, {"charger_id": x, "start_time": "2030-01-02T10:00:00", "end_time": "2030-01-02T11:00:00"}, 422)
+    assert "múi giờ" in ambiguous["detail"]
     await reserve(a, x, 30, code=400)
     await reserve(a, x, 120, 14, 400)
     now = Clock.now_at
@@ -103,7 +112,8 @@ async def exercise(client, factory, settlements):
     owner, booking = await race("reservations", [(a, slot), (b, slot)])
     assert await balance(a) + await balance(b) == before - 40000
     await call(f"/reservations/{booking['id']}/cancel", b if owner == a else a, {}, 404)
-    await reserve(owner, y, 179, code=409)
+    conflict = await reserve(owner, y, 179, code=409)
+    assert "tài khoản" in conflict["detail"] and "đến" in conflict["detail"]
     adjacent = await reserve(owner, y, 180)
     await call(f"/reservations/{adjacent['id']}/cancel", owner, {})
     await advance(3600)
@@ -115,6 +125,10 @@ async def exercise(client, factory, settlements):
     await advance(60)
     assert (await call(f"/reservations/{late['id']}/cancel", a, {}))["refund_amount"] == 20000
     _, running = await race("sessions/start", [(a, {"charger_id": c}) for c in [x,y]])
+    assert (await call(f"/sessions/{running['id']}", b, code=404))["detail"] == "Không tìm thấy phiên sạc."
+    assert running["deadline_reason"] == "funds" and running["deadline"]
+    restored = next(item for item in await call("/sessions/me", a) if item["id"] == running["id"])
+    assert restored["deadline"] == running["deadline"]
     await stop(b, running, 403)
     await stop(a, running)
     winner, same = await race("sessions/start", [(a, {"charger_id": x}), (b, {"charger_id": x})])
@@ -124,12 +138,16 @@ async def exercise(client, factory, settlements):
     await reserve(b, x, 60)
     await advance(3000)
     direct = await start(a, x)
+    assert direct["deadline_reason"] == "handover"
     await advance(603)
     receipt = await stop(a, direct)
     assert receipt["processed_at"] != receipt["end_time"]
     assert receipt["total_amount"] == 6667 and receipt["paid_seconds"] == 600
     await start(a, x, 409)
     held = await call(f"/stations/{station['id']}")
+    assert not next(c for c in held["chargers"] if c["id"] == x)["reserved_for_me"]
+    held_by_owner = await call(f"/stations/{station['id']}", b)
+    assert next(c for c in held_by_owner["chargers"] if c["id"] == x)["reserved_for_me"]
     assert held["station"]["available_count"] == len(detail["chargers"]) - 1
     await advance(3600)
     assert (await call("/reservations/me", b))[0]["status"] == "no_show"
@@ -149,6 +167,8 @@ async def exercise(client, factory, settlements):
     result = dict(reference=ref, amount=400000, status="success", signature="invalid")
     await call("/wallet/webhook", data=result, code=403)
     assert await balance(empty) == 0
+    result["signature"] = "chữ ký sai"
+    await call("/wallet/webhook", data=result, code=403)
     result["signature"] = sign(f"{ref}:400000:success")
     await asyncio.gather(*(call("/wallet/webhook", data=result) for _ in range(2)))
     assert await balance(empty) == 400000
@@ -182,6 +202,7 @@ async def exercise(client, factory, settlements):
     await advance(5400)
     first, second = await asyncio.gather(stop(a, lan), stop(a, lan))
     assert first == second and first["refund_amount"] == 40000 and await balance(a) == before - 40000
+    assert first["deposit_amount"] == 80000 and first["additional_charge"] == 0
     assert await call("/rewards/me", a) == dict(bonus_seconds=3600, paid_seconds=1800)
     await prepare(30, 270)
     original = await balance(a)
@@ -207,6 +228,28 @@ async def exercise(client, factory, settlements):
     assert await call("/admin/payments", admin)
     assert await call("/sessions/me", a)
     print("TC15–16: incident, full restoration and reopening")
+
+    # Admin code uniqueness and immutable pricing across configuration changes.
+    station_data = dict(address="Trạm kiểm thử", lat=21.0, lon=105.8, price_per_hour=36000)
+    new_station = await call("/admin/stations", admin, station_data, 201)
+    station_id = new_station["id"]
+    new_chargers = [await call(f"/admin/stations/{station_id}/chargers", admin, {"code": code}, 201) for code in ["A", "B"]]
+    admin_headers = {"Authorization": "Bearer " + admin}
+    renamed = await asyncio.gather(*(client.put(f"/api/admin/chargers/{c['id']}", json={"code": "C"}, headers=admin_headers) for c in new_chargers))
+    assert sorted(r.status_code for r in renamed) == [200, 409]
+    reserved = await reserve(b, new_chargers[0]["id"], 60)
+    updated_station = await client.put(f"/api/admin/stations/{station_id}", json={**station_data, "price_per_hour": 72000}, headers=admin_headers)
+    assert updated_station.status_code == 200
+    await advance(3600)
+    historical_price = await start(b, new_chargers[0]["id"])
+    assert historical_price["price_per_hour"] == 36000
+    await advance(3600)
+    invoice = await stop(b, historical_price)
+    assert invoice["deposit_amount"] == reserved["deposit_amount"]
+    assert invoice["price_per_hour"] == 36000
+    assert (await call(f"/sessions/{invoice['id']}", b)) == invoice
+    assert (await client.delete(f"/api/admin/chargers/{new_chargers[0]['id']}", headers=admin_headers)).status_code == 409
+    print("Admin concurrency and reservation price snapshot OK")
 
     reasons = {event.session_id: event.reason for event in settlements}
     assert len(reasons) == len(settlements)

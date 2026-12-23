@@ -3,8 +3,7 @@
 Quy ước:
 - ``app/db/queries/*`` là nơi chính của các câu truy vấn đọc (``select(...)``).
 - Router KHÔNG được gọi ``select()`` / ``db.execute()`` — chỉ gọi service/query.
-- Service được phép ``db.scalar(select(...).with_for_update())`` để khoá hàng
-  (``SELECT ... FOR UPDATE``): đây là quyết định giao dịch, không phải truy vấn đọc.
+- Service dùng query kể cả khi khóa hàng bằng tham số ``for_update=True``.
 - Không còn thư mục ``app/repositories`` và không khởi tạo ``*Repository(db)``.
 """
 
@@ -96,40 +95,17 @@ class FastApiArchitectureTests(unittest.TestCase):
                         )
 
     def test_services_use_queries_and_for_update_locks(self) -> None:
-        """Service không gọi db.execute(); mọi ``select()`` trong service phải kèm khoá hàng."""
+        """Service quyết định thời điểm khóa, query chịu trách nhiệm truy xuất."""
         for path in (APP_DIR / "services").glob("*.py"):
-            tree = _parse(path)
-            # Các nút select() đã được bọc bởi select(...).with_for_update().
-            locked: set[int] = set()
-            for node in ast.walk(tree):
-                if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and node.func.attr == "with_for_update"
-                ):
-                    for inner in ast.walk(node.func.value):
-                        locked.add(id(inner))
-                if (
-                    isinstance(node, ast.Call)
-                    and isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "db"
-                ):
-                    self.assertNotIn(
-                        node.func.attr,
-                        {"execute", "scalars", "get"},
-                        f"{path.name} nên dùng app.db.queries thay db.{node.func.attr}()",
-                    )
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-                    if node.func.id != "select":
-                        continue
-                    self.assertIn(
-                        id(node),
-                        locked,
-                        f"{path.name}:{node.lineno} dùng select() trần — chỉ được dùng "
-                        "select(...).with_for_update() cho khoá hàng",
-                    )
+            for node in ast.walk(_parse(path)):
+                if not isinstance(node, ast.Call):
+                    continue
+                if isinstance(node.func, ast.Name):
+                    self.assertNotEqual(node.func.id, "select", path.name)
+                if isinstance(node.func, ast.Attribute):
+                    owner = node.func.value
+                    if isinstance(owner, ast.Name) and owner.id == "db":
+                        self.assertNotIn(node.func.attr, {"get", "scalar", "scalars", "execute", "commit"}, path.name)
 
     def test_transaction_helper_exists(self) -> None:
         path = APP_DIR / "db" / "transaction.py"

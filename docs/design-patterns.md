@@ -40,4 +40,4 @@ Bước cuối tính cả cọc của chính lịch đang dùng. Một tài xế
 
 ## Tranh chấp khi mở phiên
 
-Để tránh hai yêu cầu cùng vượt qua bước kiểm tra, dịch vụ khóa tài khoản và trụ theo thứ tự thống nhất rồi kiểm tra lại trước khi ghi. Ràng buộc duy nhất trên các phiên hoạt động là lớp bảo vệ cuối cùng.
+Để tránh hai yêu cầu cùng vượt qua bước kiểm tra, dịch vụ lấy khóa giao dịch PostgreSQL chung qua synchronize, làm mới ORM entity đã tải, xử lý phiên đến hạn và khóa hàng cần ghi qua query module. CRUD trụ/trạm có thể tranh chấp với các nghiệp vụ này cũng dùng khóa chung. Ràng buộc duy nhất trên các phiên hoạt động là lớp bảo vệ cuối cùng.

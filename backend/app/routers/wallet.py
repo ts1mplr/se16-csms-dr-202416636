@@ -40,7 +40,7 @@ async def top_up(payload: TopUpIn, db: DbSession, current_user: CurrentUser):
 @router.post("/webhook")
 async def webhook(payload: Result, db: DbSession):
     expected = sign(f"{payload.reference}:{payload.amount}:{payload.status}")
-    if not hmac.compare_digest(expected, payload.signature):
+    if not hmac.compare_digest(expected.encode(), payload.signature.encode()):
         raise HTTPException(403, "Chữ ký không hợp lệ.")
     async with transaction(db):
         await synchronize(db)

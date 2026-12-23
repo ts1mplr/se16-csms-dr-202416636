@@ -7,12 +7,10 @@ một ``AsyncSession`` riêng và bọc toàn bộ trong ``transaction(db)``.
 import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import settings
 from ..db import AsyncSessionLocal, queries, transaction
-from ..models import Charger
 from .charger_service import reconcile_charger
 from ..db.queries.coordination import acquire
 from .session_service import settle_session, limit
@@ -27,7 +25,7 @@ async def synchronize(db):
         account = await queries.users.get_user(db, session.user_id)
         cutoff, _ = await limit(db, session, account)
         if now >= cutoff:
-            charger = await db.scalar(select(Charger).where(Charger.id == session.charger_id).with_for_update())
+            charger = await queries.chargers.get_charger(db, session.charger_id, for_update=True)
             await settle_session(db, charger, session, cutoff)
     for reserved in await queries.reservations.list_expired_booked(db, now, for_update=True):
         active = await queries.sessions.get_active_by_charger(db, reserved.charger_id)

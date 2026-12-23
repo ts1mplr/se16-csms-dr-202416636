@@ -22,3 +22,16 @@
 | PBI-09 | Mỗi phiên đã quyết toán phát một thông báo trong tiến trình sau commit. | [Unit Observer](../backend/tests/test_session_observers.py), [ASGI](../tests/smoke/test_csms_e2e.py) |
 
 Nguồn tình huống và kết quả mong đợi ở [TC01–17](functional-test-cases.md).
+
+## Truy vết từ User Story tới hiện thực
+
+| User Story | Thiết kế | Hiện thực | Bảng và ràng buộc | Hồi quy bổ sung |
+|---|---|---|---|---|
+| US-01 / UC01 | [SSD](sequence-diagram.md), [UI](frontend-ui.md) | [stations](../backend/app/routers/stations.py), [ChargerCard](../frontend/app/src/components/ChargerCard.tsx) | stations, chargers, reservations | TC-H03, TC-H07 |
+| US-02 / UC02–03 | [BPMN](activity-diagram.md), [Strategy](design-pattern-strategy.md) | [reservation_service](../backend/app/services/reservation_service.py), [refund](../backend/app/services/refund.py) | reservations EXCLUDE, wallet_transactions | TC-H02, TC-H07 |
+| US-03 / UC04–05 | [SSD sạc](sequence-diagram.md), [Observer](design-patterns.md) | [session_service](../backend/app/services/session_service.py), [sessions](../backend/app/routers/sessions.py) | sessions unique active, users, wallet_transactions | TC-H01, TC-H03, TC-H06 |
+| US-04 / UC06 | [SSD nạp ví](sequence-diagram.md) | [wallet](../backend/app/routers/wallet.py), [gateway](../gateway/main.py) | wallet_transactions external_ref unique | TC-H04 |
+| US-05 / UC07 | [Mô hình miền](class-diagram.md) | [ProfilePage](../frontend/app/src/pages/ProfilePage.tsx), [SessionReceipt](../frontend/app/src/components/SessionReceipt.tsx) | sessions, reservations, wallet_transactions | TC-H01, TC-H05 |
+| US-06 / UC08–09 | [Sơ đồ triển khai và hoạt động](uml-diagrams.md) | [admin router](../backend/app/routers/admin.py), [charger_service](../backend/app/services/charger_service.py) | chargers (station_id, code) unique, reservations, sessions | TC-H06, TC-H07 |
+
+Xem [điều kiện chấp nhận theo US](user-stories.md) và [đặc tả TC-H01–07](functional-test-cases.md#kiểm-thử-hồi-quy).

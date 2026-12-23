@@ -15,6 +15,7 @@ Chạy trên stack dev với dữ liệu thử nghiệm. Ghi commit, ngày, môi
 | [ ] Sự cố và mở lại | TC15–16. | Phiên bị ảnh hưởng miễn phí, giữ phút thưởng, hoàn cọc đúng một lần, mở lại trụ nhận phiên mới. |
 | [ ] Đối soát | So sánh trước/sau theo TC13 hoặc TC15 và mở trang Hồ sơ. | Tổng giao dịch thành công khớp biến động ví. Phí phiên khớp thời lượng trả tiền và đơn giá đã lưu. |
 | [ ] Observer | Kiểm tra log hoặc subscriber ASGI theo mã phiên. | Có một sự kiện cho mỗi phiên đã commit, rollback không phát, khi observer lỗi vẫn phát đến subscriber còn lại. |
+| [ ] Kiểm thử hồi quy | TC-H01–TC-H07 và TC-H08 UI. | Dữ liệu và quyền sai trả lỗi tiếng Việt; biên nhận, cọc, mốc dừng, điều hướng, bộ lọc và quản trị nhất quán. |
 | [ ] UI | Chạy Playwright và đi qua các dòng [UI test case](ui-test-cases.md). | Các luồng điều hướng, tải lại phiên, dừng, nạp và quản trị cho kết quả mong đợi. Ghi riêng ca Playwright và ca thủ công. |
 
 [Lệnh chạy](README.md) · [TC01–17](../docs/functional-test-cases.md) · [Báo cáo lỗi](../docs/bug-report.md)

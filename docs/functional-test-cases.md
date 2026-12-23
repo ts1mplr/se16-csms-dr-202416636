@@ -41,3 +41,17 @@ TC03–05 kiểm tra NFR01. TC02 và TC17 kiểm tra NFR02. TC08 kiểm tra NFR0
 | TC01-R4 | Kiểm tra đường một chiều và cấm rẽ trong dữ liệu thử. | Tuyến tuân theo chiều và hạn chế rẽ được hỗ trợ; xem [unit định tuyến](../backend/tests/test_routing.py). |
 
 Các ca trên mô tả kỳ vọng hiện tại; kết quả của đợt chạy cũ không tự động chứng minh các ca mới.
+
+## Kiểm thử hồi quy
+
+| Mã | Tình huống | Kết quả mong đợi |
+|---|---|---|
+| TC-H01 | Đọc phiên không tồn tại, phiên thuộc người khác, mã vượt BIGINT. | 404 tiếng Việt cho hai ca đầu, 422 khi mã không hợp lệ. |
+| TC-H02 | Ví 0 đặt trụ, hai yêu cầu cùng lịch hoặc trùng tài khoản, thử thời điểm không có múi giờ. | Thiếu cọc nêu khoản thiếu theo đồng, lỗi trùng nêu khoảng giao nhau, chỉ một cọc; thời điểm thiếu múi giờ trả 422. |
+| TC-H03 | Sạc, tải lại, có mốc bàn giao hoặc hết nguồn, hủy hộp xác nhận rồi dừng. | API trả mốc và lý do, vẫn còn phiên khi hủy xác nhận, một hóa đơn khi dừng. |
+| TC-H04 | Nạp 0, -1, 1,5, chữ, boolean và vượt trần; sửa liên kết, gửi chữ ký sai Unicode. | Từ chối bằng lỗi tiếng Việt, liên kết sai trả HTML 403, số dư không đổi. |
+| TC-H05 | Mở lịch sử, lọc ngày không có dữ liệu, xóa lọc, tra chi tiết phiên. | Đúng quyền sở hữu, lọc ngày đúng, biên nhận hiển thị đủ trường. |
+| TC-H06 | Đồng thời đổi mã hai trụ thành cùng mã; đổi giá sau đặt; thử xóa trụ đã có lịch sử. | 200 và 409, giá phiên dùng giá đã đặt, xóa trả 409. |
+| TC-H07 | Màn hình 375 px, đặt rồi hủy lịch; nhập tọa độ và giá sai; báo sự cố khi phiên chạy và mở lại. | Số dư nhìn thấy, không tràn ngang trang, hoàn cọc, lỗi nhập tiếng Việt, hóa đơn sự cố và có thể mở phiên mới. |
+
+Các ca TC-H01–TC-H06 được kiểm tra bởi ASGI/HTTP và Playwright tương ứng; TC-H07 chạy trên trình duyệt dev. Xem [ca UI](../tests/ui-test-cases.md) và [báo cáo thực thi](test-execution-report.md).

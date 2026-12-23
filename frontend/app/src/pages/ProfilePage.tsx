@@ -3,8 +3,10 @@ import { useCallback, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Payment, Reservation, SessionInfo } from '../api/types'
+import SessionReceipt from '../components/SessionReceipt'
 import TopUpDialog from '../components/TopUpDialog'
 import { useAuth } from '../context/AuthContext'
+import { useDecision } from '../hooks/useDecision'
 import { usePolling } from '../hooks/usePolling'
 import { formatDateTime, formatDuration, formatVnd } from '../lib/format'
 
@@ -12,7 +14,7 @@ const STATUS_LABEL: Record<string, string> = {
     booked: 'Đang giữ chỗ',
     closed: 'Đã đóng',
     cancelled: 'Đã hủy',
-    no_show: 'Vắng mặt',
+    no_show: 'Không đến sạc (mất cọc)',
     fault: 'Sự cố',
     charging: 'Đang sạc',
     completed: 'Hoàn tất',
@@ -41,12 +43,16 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export default function ProfilePage() {
     const { user, refresh } = useAuth()
+    const { ask, dialog } = useDecision()
     const [topUpOpen, setTopUpOpen] = useState(false)
     const [reservations, setReservations] = useState<Reservation[]>([])
     const [sessions, setSessions] = useState<SessionInfo[]>([])
     const [payments, setPayments] = useState<Payment[]>([])
     const [error, setError] = useState<string | null>(null)
     const [busyId, setBusyId] = useState<number | null>(null)
+    const [fromDate, setFromDate] = useState('')
+    const [toDate, setToDate] = useState('')
+    const [receipt, setReceipt] = useState<SessionInfo | null>(null)
 
     const load = useCallback(async () => {
         try {
@@ -69,11 +75,25 @@ export default function ProfilePage() {
 
     if (!user) return null
 
+    const matchesDate = (iso: string | null) => {
+        if (!iso) return !fromDate && !toDate
+        const time = Date.parse(iso)
+        return (!fromDate || time >= new Date(fromDate + 'T00:00:00').getTime()) &&
+            (!toDate || time <= new Date(toDate + 'T23:59:59.999').getTime())
+    }
+    const visibleReservations = reservations.filter(item => matchesDate(item.start_time))
+    const visibleSessions = sessions.filter(item => matchesDate(item.start_time))
+    const visiblePayments = payments.filter(item => matchesDate(item.paid_at))
+    const showReceipt = async (id: number) => {
+        try { setReceipt(await api<SessionInfo>('/sessions/' + id)) }
+        catch (err) { setError(errorMessage(err)) }
+    }
+
     const cancelReservation = async (reservation: Reservation) => {
         const now = Date.now()
         const remaining = Date.parse(reservation.start_time) - now
         const refund = remaining <= 0 ? 0 : Math.round(reservation.deposit_amount * (remaining >= 3600000 ? 1 : 0.5))
-        if (!window.confirm('Hủy lịch trụ ' + reservation.charger_code + ' lúc ' + formatDateTime(reservation.start_time)
+        if (!await ask('Xác nhận hủy lịch', 'Hủy lịch trụ ' + reservation.charger_code + ' lúc ' + formatDateTime(reservation.start_time)
             + '? Xác nhận lúc ' + new Date(now).toLocaleString('vi-VN') + '. Dự kiến hoàn ' + formatVnd(refund)
             + ' theo giờ máy chủ khi nhận yêu cầu.')) return
         setBusyId(reservation.id)
@@ -91,15 +111,16 @@ export default function ProfilePage() {
 
     return (
         <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6">
+            {dialog}
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-sky-600 to-emerald-600 p-6 text-white shadow">
                 <div>
                     <p className="text-sm text-sky-100">Xin chào,</p>
                     <h1 className="text-2xl font-bold">{user.username}</h1>
-                    <p className="mt-1 text-sm text-sky-100">
+                    <div className="mt-1 text-sm text-sky-100">
                         Số dư ví giả lập:{' '}
                         <span className="text-lg font-bold text-white">{formatVnd(user.balance)}</span>
-                        <p className="text-sm">Thưởng còn {formatDuration(user.bonus_seconds)} · Đã tích {formatDuration(user.paid_seconds)} / 5 giờ</p>
-                    </p>
+                        <p className="text-sm">Thưởng còn {formatDuration(user.bonus_seconds)} · Thời gian thực trả tích lũy {formatDuration(user.paid_seconds)} / 5 giờ (đủ 5 giờ nhận 1 giờ thưởng)</p>
+                    </div>
                 </div>
                 <button
                     type="button"
@@ -111,11 +132,19 @@ export default function ProfilePage() {
             </div>
 
             {error && (
-                <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
+                <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
             )}
 
+            <Section title="Lọc lịch sử theo ngày">
+                <div className="flex flex-wrap gap-3 items-end">
+                    <label className="text-sm">Từ ngày <input className="ml-1 rounded border p-1" type="date" value={fromDate} max={toDate || undefined} onChange={e => setFromDate(e.target.value)} /></label>
+                    <label className="text-sm">Đến ngày <input className="ml-1 rounded border p-1" type="date" value={toDate} min={fromDate || undefined} onChange={e => setToDate(e.target.value)} /></label>
+                    <button type="button" className="text-sm text-sky-700 underline" onClick={() => { setFromDate(''); setToDate('') }}>Xóa bộ lọc</button>
+                    {fromDate && toDate && fromDate > toDate && <p role="alert" className="text-sm text-rose-700">Ngày bắt đầu không được sau ngày kết thúc.</p>}
+                </div>
+            </Section>
             <Section title="Lịch đặt trước của tôi">
-                {reservations.length === 0 ? (
+                {visibleReservations.length === 0 ? (
                     <p className="text-sm text-slate-500">Chưa có lịch đặt nào.</p>
                 ) : (
                     <div className="overflow-x-auto">
@@ -131,10 +160,10 @@ export default function ProfilePage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {reservations.map((reservation) => (
+                                {visibleReservations.map((reservation) => (
                                     <tr key={reservation.id}>
                                         <td className="py-2 pr-4">
-                                            <p className="font-medium text-slate-800">{reservation.charger_code}</p>
+                                            <p className="font-medium text-slate-800">{reservation.charger_code} · Lịch #{reservation.id}</p>
                                             <p className="text-xs text-slate-500">{reservation.station_address}</p>
                                         </td>
                                         <td className="py-2 pr-4 text-slate-600">
@@ -150,14 +179,14 @@ export default function ProfilePage() {
                                             <StatusPill status={reservation.status} />
                                         </td>
                                         <td className="py-2 text-right">
-                                            {reservation.status === 'booked' && (
+                                            {reservation.status === 'booked' && Date.parse(reservation.start_time) > Date.now() && (
                                                 <button
                                                     type="button"
                                                     onClick={() => void cancelReservation(reservation)}
                                                     disabled={busyId === reservation.id}
                                                     className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
                                                 >
-                                                    Huỷ
+                                                    Hủy
                                                 </button>
                                             )}
                                         </td>
@@ -170,7 +199,7 @@ export default function ProfilePage() {
             </Section>
 
             <Section title="Phiên sạc của tôi">
-                {sessions.length === 0 ? (
+                {visibleSessions.length === 0 ? (
                     <p className="text-sm text-slate-500">Chưa có phiên sạc nào.</p>
                 ) : (
                     <div className="overflow-x-auto">
@@ -185,7 +214,7 @@ export default function ProfilePage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {sessions.map((session) => (
+                                {visibleSessions.map((session) => (
                                     <tr key={session.id}>
                                         <td className="py-2 pr-4">
                                             <p className="font-medium text-slate-800">{session.charger_code}</p>
@@ -198,6 +227,7 @@ export default function ProfilePage() {
                                                 'Thực trả ' + formatDuration(session.paid_seconds) + ' · Dùng thưởng ' + formatDuration(session.used_bonus) + ' · Nhận ' + formatDuration(session.earned_bonus)}</p></td>
                                         <td className="py-2">
                                             <StatusPill status={session.status} />
+                                            <button type="button" className="ml-2 underline text-sky-700" onClick={() => void showReceipt(session.id)}>Chi tiết</button>
                                         </td>
                                     </tr>
                                 ))}
@@ -208,7 +238,7 @@ export default function ProfilePage() {
             </Section>
 
             <Section title="Lịch sử thanh toán">
-                {payments.length === 0 ? (
+                {visiblePayments.length === 0 ? (
                     <p className="text-sm text-slate-500">Chưa có giao dịch nào.</p>
                 ) : (
                     <div className="overflow-x-auto">
@@ -222,14 +252,14 @@ export default function ProfilePage() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100">
-                                {payments.map((payment) => (
+                                {visiblePayments.map((payment) => (
                                     <tr key={payment.id}>
                                         <td className="py-2 pr-4 text-slate-600">{formatDateTime(payment.paid_at)}</td>
                                         <td className="py-2 pr-4">
                                             <p className="font-medium text-slate-800">{describePayment(payment)}</p>
                                             <p className="text-xs text-slate-500">{payment.station_address ?? ''}</p>
                                         </td>
-                                        <td className="py-2 pr-4 text-slate-500">{payment.session_id ?? '—'}</td>
+                                        <td className="py-2 pr-4 text-slate-500">{payment.session_id ? <button type="button" className="underline text-sky-700" onClick={() => void showReceipt(payment.session_id!)}>#{payment.session_id}</button> : '—'}</td>
                                         <td className="py-2 text-right font-medium">{formatVnd(payment.amount)}</td>
                                     </tr>
                                 ))}
@@ -243,6 +273,7 @@ export default function ProfilePage() {
                 <ChangePasswordForm />
             </Section>
 
+            {receipt && <SessionReceipt session={receipt} onClose={() => setReceipt(null)} />}
             <TopUpDialog open={topUpOpen} onClose={() => setTopUpOpen(false)} />
         </div>
     )

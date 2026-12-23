@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
 export default function LoginPage() {
     const { login, user } = useAuth()
     const navigate = useNavigate()
+    const [params] = useSearchParams()
+    const station = Number(params.get("station"))
+    const destination = Number.isInteger(station) && station > 0 ? "/?station=" + station : "/"
     const [username, setUsername] = useState('')
     const [password, setPassword] = useState('')
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
 
     useEffect(() => {
-        if (user) navigate('/', { replace: true })
-    }, [user, navigate])
+        if (user) navigate(destination, { replace: true })
+    }, [user, navigate, destination])
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -22,7 +25,7 @@ export default function LoginPage() {
         setBusy(true)
         try {
             await login(username.trim(), password)
-            navigate('/', { replace: true })
+            navigate(destination, { replace: true })
         } catch (submitError) {
             setError(errorMessage(submitError))
         } finally {

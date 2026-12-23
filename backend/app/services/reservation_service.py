@@ -2,17 +2,21 @@
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.config import settings
 from ..db import queries, transaction
-from ..models import Charger, Reservation, User
+from ..models import Reservation, User
 from .pricing import compute_amount, ensure_utc, money
 from .refund import compute_cancel_refund
 from .session_service import get_price_per_hour
+
+
+def format_vnd(amount: Decimal) -> str:
+    return f"{amount:,.0f}".replace(",", ".") + " ₫"
 
 
 async def create_reservation(
@@ -52,9 +56,7 @@ async def create_reservation(
         )
 
     # Khoá trụ để hai yêu cầu đồng thời không cùng đặt một khung giờ (BRL02).
-    charger = await db.scalar(
-        select(Charger).where(Charger.id == charger_id).with_for_update()
-    )
+    charger = await queries.chargers.get_charger(db, charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
     if charger.status == "offline":
@@ -62,10 +64,15 @@ async def create_reservation(
             status.HTTP_409_CONFLICT, "Trụ sạc đang bảo trì, không thể đặt trước."
         )
 
-    if await queries.reservations.has_overlap(db, charger_id, start, end, user.id):
+    overlap = await queries.reservations.get_overlap(db, charger_id, start, end, user.id)
+    if overlap:
+        local = ZoneInfo("Asia/Ho_Chi_Minh")
+        from_time = max(start, overlap.start_time).astimezone(local).strftime("%H:%M %d/%m/%Y")
+        to_time = min(end, overlap.end_time).astimezone(local).strftime("%H:%M %d/%m/%Y")
+        scope = "trụ" if overlap.charger_id == charger_id else "tài khoản"
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "Lịch trùng theo trụ hoặc tài khoản.",
+            f"Lịch trùng theo {scope} từ {from_time} đến {to_time} (giờ Việt Nam).",
         )
 
     price = await get_price_per_hour(db, charger)
@@ -76,11 +83,12 @@ async def create_reservation(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Không tìm thấy tài khoản.")
     from .session_service import committed_cost
     held = await committed_cost(db, locked_user, now)
-    if locked_user.balance - held < deposit:
+    available = max(Decimal(0), locked_user.balance - held)
+    if available < deposit:
         raise HTTPException(
             status.HTTP_402_PAYMENT_REQUIRED,
-            f"Số dư không đủ để đặt cọc. Cần {deposit:,.2f} ₫, "
-            f"hiện có {Decimal(locked_user.balance):,.2f} ₫.",
+            f"Số dư không đủ để đặt cọc. Cần {format_vnd(deposit)}, "
+            f"khả dụng {format_vnd(available)}, còn thiếu {format_vnd(deposit - available)}.",
         )
 
     async with transaction(db):
@@ -113,9 +121,7 @@ async def cancel_reservation(
             status.HTTP_404_NOT_FOUND, "Không tìm thấy lịch đặt của bạn."
         )
 
-    charger = await db.scalar(
-        select(Charger).where(Charger.id == preview.charger_id).with_for_update()
-    )
+    charger = await queries.chargers.get_charger(db, preview.charger_id, for_update=True)
     reservation = await queries.reservations.get_reservation(
         db, reservation_id, for_update=True
     )

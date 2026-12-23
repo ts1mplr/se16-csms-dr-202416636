@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api, errorMessage } from '../api/client'
 import type { Charger, Reservation, Station } from '../api/types'
+import Modal from './Modal'
 import { useAuth } from '../context/AuthContext'
-import { formatDuration, formatVnd, roundUpToNextHalfHour, toDateTimeInputValue } from '../lib/format'
+import { formatDateTime, formatDuration, formatVnd, nextBookingWindow, toDateTimeInputValue } from '../lib/format'
 
 const RESERVATION_LEAD_MS = 60 * 60 * 1000
 
@@ -23,13 +24,12 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
 
     useEffect(() => {
         if (!charger) return
-        const startDate = roundUpToNextHalfHour(new Date(Date.now() + RESERVATION_LEAD_MS))
-        const endDate = new Date(startDate.getTime() + 60 * 60 * 1000)
+        const { start: startDate, end: endDate } = nextBookingWindow(charger.reservations ?? [])
         setStart(toDateTimeInputValue(startDate))
         setEnd(toDateTimeInputValue(endDate))
         setError(null)
         setBusy(false)
-    }, [charger])
+    }, [charger?.id])
 
     if (!charger) return null
 
@@ -56,6 +56,10 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
             return
         }
 
+        if (endDate.getTime() - startDate.getTime() > 24 * 3600000) {
+            setError("Thời lượng đặt trước tối đa 24 giờ.")
+            return
+        }
         setBusy(true)
         try {
             const reservation = await api<Reservation>('/reservations', {
@@ -77,23 +81,11 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-                <div className="flex items-start justify-between">
-                    <div>
-                        <h2 className="text-lg font-semibold">Đặt trước trụ {charger.code}</h2>
-                        <p className="text-sm text-slate-500">{station.address}</p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-md px-2 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        aria-label="Đóng"
-                    >
-                        ✕
-                    </button>
-                </div>
-
+        <Modal title={'Đặt trước trụ ' + charger.code} onClose={() => { if (!busy) onClose() }}>
+            <p className="text-sm text-slate-500">{station.address}</p>
+            {(charger.reservations?.length ?? 0) > 0 && <p className="mt-2 text-xs text-slate-600">
+                Khung đặt trước dự kiến từ {formatDateTime(nextBookingWindow(charger.reservations ?? []).start.toISOString())}. Lịch sẽ được kiểm tra lại khi xác nhận.
+            </p>}
                 <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
                     <label className="block text-sm font-medium text-slate-600">
                         Bắt đầu
@@ -118,18 +110,18 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
                     <div className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">
                         <div className="flex justify-between">
                             <span>Thời lượng</span>
-                            <span className="font-medium">{hours.toFixed(2)} giờ</span>
+                            <span className="font-medium">{formatDuration(hours * 3600)}</span>
                         </div>
                         <div className="mt-1 flex justify-between">
                             <span>Tiền cọc dự kiến</span>
                             <span className="font-semibold text-slate-800">{formatVnd(deposit)}</span>
                         </div>
                         <p className="mt-2 text-xs text-slate-500">
-                            Thưởng còn {formatDuration(user?.bonus_seconds ?? 0)}. Cọc được trừ đủ ngay khi đặt, thưởng áp dụng khi chốt phiên. Huỷ trước giờ bắt đầu ≥ 1 giờ hoàn 100%, dưới 1 giờ hoàn 50%.
+                            Thưởng còn {formatDuration(user?.bonus_seconds ?? 0)}. Giờ nhập theo múi giờ thiết bị. Cọc được trừ đủ ngay khi đặt, thưởng áp dụng khi chốt phiên. Hủy trước giờ bắt đầu ≥ 1 giờ hoàn 100%, dưới 1 giờ hoàn 50%.
                         </p>
                     </div>
 
-                    {error && <p className="text-sm text-rose-600">{error}</p>}
+                    {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
 
                     <div className="flex justify-end gap-2">
                         <button
@@ -137,7 +129,7 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
                             onClick={onClose}
                             className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
                         >
-                            Huỷ
+                            Hủy
                         </button>
                         <button
                             type="submit"
@@ -148,7 +140,6 @@ export default function ReservationDialog({ charger, station, onClose, onCreated
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
+        </Modal>
     )
 }

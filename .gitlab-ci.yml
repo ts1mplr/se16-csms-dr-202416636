@@ -93,4 +93,5 @@ deploy:
     - chmod 600 "$SSH_PRIVATE_KEY"
     - ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
   script:
-    - ssh -i "$SSH_PRIVATE_KEY" "$VPS_USER@$VPS_HOST" "cd $DEPLOY_PATH && docker compose pull && docker compose up -d --remove-orphans && docker system prune -af"
+    - scp -i "$SSH_PRIVATE_KEY" compose.prod.yaml "$VPS_USER@$VPS_HOST:$DEPLOY_PATH/compose.prod.yaml"
+    - ssh -i "$SSH_PRIVATE_KEY" "$VPS_USER@$VPS_HOST" "cd $DEPLOY_PATH && export CSMS_IMAGE_TAG=$CI_COMMIT_SHORT_SHA && docker compose -f compose.prod.yaml config --quiet && docker compose -f compose.prod.yaml pull && docker compose -f compose.prod.yaml up -d --remove-orphans"

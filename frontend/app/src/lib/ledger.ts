@@ -1,7 +1,7 @@
 import type { Payment } from '../api/types'
 
 const kinds: Record<string, string> = {
-    topup: 'Nạp ví', charge: 'Phí sạc', deposit: 'Đặt cọc', refund: 'Hoàn cọc', opening: 'Số dư đầu kỳ',
+    topup: 'Nạp ví', charge: 'Phí sạc', deposit: 'Đặt cọc', refund: 'Hoàn cọc', opening: 'Số dư ví ban đầu',
 }
 const states: Record<string, string> = {
     success: 'Thành công', failed: 'Thất bại', pending: 'Đang chờ', cancelled: 'Đã hủy',

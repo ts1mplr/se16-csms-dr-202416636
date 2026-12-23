@@ -16,7 +16,7 @@ export default function Navbar() {
 
     return (
         <>
-            <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm">
+            <header className="sticky top-0 z-40 flex min-h-16 flex-wrap items-center gap-2 py-2 lg:flex-nowrap border-b border-slate-200 bg-white px-4 shadow-sm">
                 <Link to="/" className="flex items-center gap-2 text-lg font-bold text-slate-900">
                     <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-600 text-white">
                         ⚡
@@ -24,7 +24,7 @@ export default function Navbar() {
                     <span className="hidden sm:inline">CSMS</span>
                 </Link>
 
-                <nav className="ml-2 flex items-center gap-1">
+                <nav className="ml-2 flex shrink-0 items-center gap-1 whitespace-nowrap">
                     <NavLink to="/" className={navClass} end>
                         Bản đồ
                     </NavLink>
@@ -40,10 +40,10 @@ export default function Navbar() {
                     )}
                 </nav>
 
-                <div className="ml-auto flex items-center gap-2">
+                <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-2 whitespace-nowrap sm:w-auto">
                     {user ? (
                         <>
-                            <span className="hidden rounded-lg bg-emerald-50 px-3 py-1.5 text-sm font-semibold text-emerald-700 sm:inline">
+                            <span aria-label="Số dư ví" className="shrink-0 whitespace-nowrap rounded-lg bg-emerald-50 px-2 py-1.5 text-xs font-semibold text-emerald-700 sm:text-sm">
                                 {formatVnd(user.balance)}
                             </span>
                             <button

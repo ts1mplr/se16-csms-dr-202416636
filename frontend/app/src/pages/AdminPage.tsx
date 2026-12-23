@@ -12,6 +12,7 @@ import type {
     Station,
     StationDetail,
 } from '../api/types'
+import { useDecision } from '../hooks/useDecision'
 import { usePolling } from '../hooks/usePolling'
 import { formatDateTime, formatVnd } from '../lib/format'
 
@@ -25,6 +26,7 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export default function AdminPage() {
+    const { ask, dialog } = useDecision()
     const [tab, setTab] = useState<Tab>('stations')
     const [overview, setOverview] = useState<Overview | null>(null)
     const [stations, setStations] = useState<Station[]>([])
@@ -133,6 +135,13 @@ export default function AdminPage() {
         setBusy(true)
         setError(null)
         const currentId = editingId
+        if (!lat.trim() || !Number.isFinite(Number(lat)) || Math.abs(Number(lat)) > 90 ||
+            !lon.trim() || !Number.isFinite(Number(lon)) || Math.abs(Number(lon)) > 180 ||
+            !Number.isInteger(Number(price)) || Number(price) < 1 || Number(price) > 99999999) {
+            setError('Vĩ độ phải từ -90 đến 90, kinh độ từ -180 đến 180 và đơn giá nguyên từ 1 đến 99.999.999 ₫.')
+            setBusy(false)
+            return
+        }
         try {
             const body = {
                 address: address.trim(),
@@ -160,12 +169,12 @@ export default function AdminPage() {
     }
 
     const removeStation = async (station: Station) => {
-        if (!window.confirm(`Xoá trạm "${station.address}"?`)) return
+        if (!await ask("Xóa trạm", `Xóa trạm "${station.address}"?`)) return
         setBusy(true)
         setError(null)
         try {
             await api(`/admin/stations/${station.id}`, { method: 'DELETE' })
-            setFlash('Đã xoá trạm sạc.')
+            setFlash('Đã xóa trạm sạc.')
             if (expandedId === station.id) setExpandedId(null)
             await loadStations()
             await loadOverview()
@@ -202,7 +211,7 @@ export default function AdminPage() {
     }
 
     const renameCharger = async (charger: Charger) => {
-        const code = window.prompt('Nhập mã trụ mới:', charger.code)
+        const code = await ask('Đổi mã trụ', 'Nhập mã trụ mới.', charger.code)
         if (!code || code.trim() === '' || code === charger.code) return
         setBusy(true)
         setError(null)
@@ -221,12 +230,12 @@ export default function AdminPage() {
     }
 
     const removeCharger = async (charger: Charger) => {
-        if (!window.confirm(`Xoá trụ ${charger.code}?`)) return
+        if (!await ask("Xóa trụ", `Xóa trụ ${charger.code}?`)) return
         setBusy(true)
         setError(null)
         try {
             await api(`/admin/chargers/${charger.id}`, { method: 'DELETE' })
-            setFlash(`Đã xoá trụ ${charger.code}.`)
+            setFlash(`Đã xóa trụ ${charger.code}.`)
             if (expandedId !== null) await loadDetail(expandedId)
             await loadStations()
             await loadOverview()
@@ -240,7 +249,8 @@ export default function AdminPage() {
     const changeStatus = async (charger: Charger, next: 'offline' | 'available') => {
         if (
             next === 'offline' &&
-            !window.confirm(
+            !await ask(
+                "Xác nhận báo sự cố",
                 'Phiên bị ảnh hưởng: ' + (charger.active_session?.id ?? 'Không có') +
                 '\nLịch còn hiệu lực: ' + (charger.reservations?.map(r => '#' + r.id + ' (' + formatDateTime(r.start_time) + ')').join(', ') || 'Không có') + '\n' +
                 `Chuyển trụ ${charger.code} sang bảo trì?\nPhiên đang sạc sẽ bị ngắt và hoàn 100% tiền, ` +
@@ -249,7 +259,7 @@ export default function AdminPage() {
         ) {
             return
         }
-        const reason = window.prompt('Lý do thay đổi trạng thái trụ', next === 'offline' ? 'Sự cố trụ' : 'Đã kiểm tra trụ')?.trim()
+        const reason = await ask('Lý do thay đổi trạng thái trụ', 'Nhập lý do để lưu vào lịch sử vận hành.', next === 'offline' ? 'Sự cố trụ' : 'Đã kiểm tra trụ')
         if (!reason) return
         setBusy(true)
         setError(null)
@@ -280,6 +290,7 @@ export default function AdminPage() {
 
     return (
         <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6">
+            {dialog}
             <div>
                 <h1 className="text-2xl font-bold text-slate-900">Bảng điều khiển quản trị</h1>
                 <p className="text-sm text-slate-500">
@@ -288,10 +299,10 @@ export default function AdminPage() {
             </div>
 
             {error && (
-                <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
+                <p role="alert" className="rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</p>
             )}
             {flash && (
-                <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{flash}</p>
+                <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{flash}</p>
             )}
 
             {overview && (
@@ -342,6 +353,7 @@ export default function AdminPage() {
 
                     {formOpen && (
                         <form
+                            noValidate
                             onSubmit={submitStation}
                             className="grid gap-3 rounded-2xl bg-white p-5 shadow-sm md:grid-cols-2"
                         >
@@ -360,6 +372,7 @@ export default function AdminPage() {
                             <label className="block text-sm font-medium text-slate-600">
                                 Vĩ độ (lat)
                                 <input
+                                    type="number" min={-90} max={90} step="any"
                                     value={lat}
                                     onChange={(event) => setLat(event.target.value)}
                                     required
@@ -369,6 +382,7 @@ export default function AdminPage() {
                             <label className="block text-sm font-medium text-slate-600">
                                 Kinh độ (lon)
                                 <input
+                                    type="number" min={-180} max={180} step="any"
                                     value={lon}
                                     onChange={(event) => setLon(event.target.value)}
                                     required
@@ -395,7 +409,7 @@ export default function AdminPage() {
                                     }}
                                     className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
                                 >
-                                    Huỷ
+                                    Hủy
                                 </button>
                                 <button
                                     type="submit"
@@ -443,7 +457,7 @@ export default function AdminPage() {
                                             onClick={() => void removeStation(station)}
                                             className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50"
                                         >
-                                            Xoá
+                                            Xóa
                                         </button>
                                     </div>
                                 </div>
@@ -536,7 +550,7 @@ export default function AdminPage() {
                                                                                 disabled={busy}
                                                                                 className="rounded-md border border-rose-300 px-2 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
                                                                             >
-                                                                                Xoá
+                                                                                Xóa
                                                                             </button>
                                                                         </div>
                                                                     </td>

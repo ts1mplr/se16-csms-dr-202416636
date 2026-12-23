@@ -86,6 +86,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 }
 
 export function errorMessage(error: unknown): string {
+    if (error instanceof TypeError) return 'Không kết nối được máy chủ, vui lòng thử lại.'
     if (error instanceof Error) return error.message
     return 'Đã xảy ra lỗi không xác định.'
 }

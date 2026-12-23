@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api, clearToken, getToken, setToken } from '../api/client'
+import { ApiError, api, clearToken, getToken, setToken } from '../api/client'
 import type { AuthResponse, User } from '../api/types'
 
 interface AuthContextValue {
@@ -25,12 +25,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setLoading(false)
             return
         }
+        const token = getToken()
         try {
             const me = await api<User>('/auth/me')
-            setUser(me)
-        } catch {
-            clearToken()
-            setUser(null)
+            if (getToken() === token) setUser(me)
+        } catch (error) {
+            if (getToken() === token && error instanceof ApiError && error.status === 401) {
+                clearToken()
+                setUser(null)
+            }
         } finally {
             setLoading(false)
         }

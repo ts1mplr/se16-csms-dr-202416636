@@ -51,8 +51,10 @@ def charger_to_out(
     active_session: ChargingSession | None,
     reservations: list[Reservation],
     now: datetime,
+    user_id: int | None = None,
 ) -> ChargerOut:
-    reserved_now = any(r.start_time <= now < r.end_time for r in reservations)
+    current = next((r for r in reservations if r.start_time <= now < r.end_time), None)
+    reserved_now = current is not None
     upcoming = next((r for r in reservations if r.start_time > now), None)
     return ChargerOut(
         id=charger.id,
@@ -61,6 +63,7 @@ def charger_to_out(
         status=charger.status,
         is_charging=active_session is not None,
         reserved_now=reserved_now,
+        reserved_for_me=bool(current and current.user_id == user_id),
         next_reservation=(
             ReservationBrief(
                 id=upcoming.id,
@@ -86,7 +89,7 @@ def charger_to_out(
 
 
 async def build_station_detail(
-    db: AsyncSession, station: Station
+    db: AsyncSession, station: Station, user_id: int | None = None
 ) -> StationDetailOut:
     """Dựng chi tiết trạm kèm trạng thái trụ, phiên đang sạc và lịch giữ chỗ."""
     now = utcnow()
@@ -117,6 +120,7 @@ async def build_station_detail(
                 active_map.get(charger.id),
                 reservations_map.get(charger.id, []),
                 now,
+                user_id,
             )
             for charger in chargers
         ],

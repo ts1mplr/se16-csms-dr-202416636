@@ -6,4 +6,6 @@ export interface StoredSession {
     stationAddress: string
     startTime: string
     pricePerHour: number
+    deadline: string | null
+    deadlineReason: "funds" | "handover" | null
 }

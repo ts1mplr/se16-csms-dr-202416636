@@ -15,20 +15,20 @@ async def get_reservation(
     return await db.get(Reservation, reservation_id, with_for_update=for_update)
 
 
-async def has_overlap(
+async def get_overlap(
     db: AsyncSession, charger_id: int, start_time: datetime, end_time: datetime, user_id: int
-) -> bool:
-    overlap = await db.scalar(
-        select(Reservation.id)
+) -> Reservation | None:
+    return await db.scalar(
+        select(Reservation)
         .where(
             (Reservation.charger_id == charger_id) | (Reservation.user_id == user_id),
             Reservation.status == "booked",
             Reservation.start_time < end_time,
             Reservation.end_time > start_time,
         )
+        .order_by(Reservation.start_time)
         .limit(1)
     )
-    return overlap is not None
 
 
 async def get_reservation_in_window(
@@ -195,7 +195,7 @@ __all__ = [
     "get_next_booked",
     "get_reservation",
     "get_reservation_in_window",
-    "has_overlap",
+    "get_overlap",
     "list_active_reservations_for_chargers",
     "list_all_reservations_with_details",
     "list_booked_by_charger",

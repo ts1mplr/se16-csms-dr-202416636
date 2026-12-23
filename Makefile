@@ -62,7 +62,7 @@ docker: ## Build image và khởi động stack (db + backend + gateway + fronte
 		if curl -fsS http://localhost:8000/api/health >/dev/null 2>&1; then \
 			echo "    [OK] /api/health"; \
 			echo "    Frontend: http://localhost:5173"; \
-			echo "    API docs: http://localhost:8000/api/docs"; \
+			echo "    API docs: http://localhost:5173/api/docs"; \
 			exit 0; \
 		fi; \
 		sleep 2; \

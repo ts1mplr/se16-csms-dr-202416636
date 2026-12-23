@@ -2,7 +2,13 @@
 
 Ứng dụng giả lập gồm React, FastAPI, PostgreSQL 18 và cổng nạp ví độc lập. Có thể tìm trạm công khai. Để sạc trực tiếp hoặc theo lịch, tài xế phải đăng nhập.
 
-## Chạy trên Docker Desktop
+CSMS dành cho tài xế xe điện muốn tìm đường tới trạm, đặt lịch, theo dõi phiên và đối chiếu chi phí, cùng quản trị viên vận hành trạm/trụ.
+
+## Cài đặt và chạy
+
+Cần Docker Desktop (Windows/macOS) hoặc Docker Engine kèm Compose v2 (Linux). Khởi động Docker trước, kiểm tra bằng `docker info`. Khuyến nghị 8 GB RAM, còn ít nhất 5 GB dung lượng và có Internet để tải image/thư viện. Các cổng 5173, 8000 và 8090 cần còn trống.
+
+### Windows
 
 Tại thư mục csms, tạo .env từ .env.example nếu chưa có. Dùng cấu hình riêng cho từng môi trường.
 
@@ -12,7 +18,25 @@ docker compose up -d --build
 docker compose ps
 ~~~
 
-Mở [bản đồ](http://localhost:5173), [API](http://localhost:8000/api/docs). Database trống khởi tạo hai tài khoản từ `ADMIN_USERNAME`/`ADMIN_PASSWORD` và `DEMO_USERNAME`/`DEMO_PASSWORD`. Mặc định trong `.env.example` là admin và user, mật khẩu 123456. Tài xế khác tự đăng ký và nạp ví qua cổng mô phỏng ở cổng 8090.
+### macOS/Linux
+
+~~~sh
+test -f .env || cp .env.example .env
+docker compose up -d --build
+docker compose ps
+~~~
+
+Mở [bản đồ](http://localhost:5173), [API](http://localhost:5173/api/docs). Database trống khởi tạo hai tài khoản từ `ADMIN_USERNAME`/`ADMIN_PASSWORD` và `DEMO_USERNAME`/`DEMO_PASSWORD`. Mặc định trong `.env.example` là admin và user, mật khẩu 123456. Tài xế khác tự đăng ký và nạp ví qua cổng mô phỏng ở cổng 8090.
+
+## Dùng thử nghiệp vụ
+
+1. Chọn trạm Hồ Tây từ bản đồ hoặc tìm kiếm, xem lịch của từng trụ.
+2. Đăng nhập tài khoản user để bắt đầu sạc hoặc đặt trước. Lịch cần bắt đầu sau ít nhất một giờ.
+3. Theo dõi mốc dừng dự kiến, chọn kết thúc phiên và xác nhận. Xem hóa đơn và đối chiếu thời lượng, tiền, thưởng tại Tài khoản.
+4. Nạp ví từ thanh điều hướng, xác nhận/hủy ở cổng mô phỏng, sau đó mở lịch sử thanh toán.
+5. Đăng nhập admin để kiểm tra cấu hình trụ và chức năng báo sự cố.
+
+[Kịch bản demo chi tiết](docs/demo-and-accounts.md).
 
 ## Quy tắc chính
 

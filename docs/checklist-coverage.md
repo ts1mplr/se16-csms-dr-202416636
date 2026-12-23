@@ -7,13 +7,13 @@ Bảng đối chiếu theo tên đầu mục của checklist được cung cấp
 | Product Vision | [Tầm nhìn](product-vision.md) | Có tài liệu. |
 | Product Backlog | [Backlog](product-backlog.md) | Có PBI và tiêu chí nghiệm thu. |
 | Sprint Backlogs | [Hai sprint](sprint-backlogs.md) | Có hai backlog. |
-| User Stories | [US-01–06](user-stories.md) | Có sáu mục tiêu; không suy diễn số lượng từ dữ liệu mẫu. |
+| User Stories | [US-01–06](user-stories.md) | Có sáu mục tiêu với điều kiện chấp nhận và mã ca kiểm thử. |
 | Prototype / Wireframe | [Wireframe](prototype-wireframe.md), [giao diện](frontend-ui.md) | Có sơ đồ tóm tắt các trang hiện hành; kiểm tra trực tiếp giao diện khi nghiệm thu. |
 | UML: Use Case, Activity, Class, Sequence, Component, Deployment | [Danh mục sơ đồ](uml-diagrams.md) | Có đủ sáu loại với nguồn được liên kết. |
 | Database ERD | [ERD](database-erd.md), [DDL](../backend/db/init.sql) | Có sơ đồ và lược đồ chi tiết. |
 | Test plan | [Kế hoạch](test-plan.md) | Có phạm vi và điều kiện kiểm thử. |
-| Functional test case | [TC01–17 và TC01-R1–R4](functional-test-cases.md) | Có ca và kết quả mong đợi; xem báo cáo để biết ca đã chạy. |
-| UI test case | [Ca UI](../tests/ui-test-cases.md), [smoke Playwright](../tests/smoke/browser_ui.py) | Smoke tự động đạt một số luồng; người dùng cho biết đã kiểm tra thủ công các chức năng. |
+| Functional test case | [TC01–17, TC01-R1–R4 và TC-H01–07](functional-test-cases.md) | Có ca kiểm thử chức năng, ca hồi quy và kết quả mong đợi. Xem báo cáo thực thi. |
+| UI test case | [Ca UI](../tests/ui-test-cases.md), [smoke Playwright](../tests/smoke/browser_ui.py) | Smoke tự động bao phủ các luồng chính và ca hồi quy, ghi phạm vi và ảnh trong báo cáo. |
 | Integration test case | [IT01–08](integration-test-cases.md) | Có đầu vào, thao tác, kết quả và đường dẫn bộ tự động. |
 | Test scenario | [Kịch bản](test-scenario.md) | Có nhóm kịch bản và liên kết ca. |
 | Test data | [Dữ liệu](test-data.md), [seed](../backend/app/seed.py) | Có dữ liệu mẫu và fixture. |

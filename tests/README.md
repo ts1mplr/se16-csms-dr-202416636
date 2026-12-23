@@ -14,7 +14,7 @@ Trên Linux dùng make test. Cần khởi động backend hoặc chạy `docker 
 
 ## Trình duyệt
 
-Cài Playwright cho Python và Microsoft Edge. Chạy `python tests/smoke/browser_ui.py` trên stack dev với tài khoản mẫu user và admin, trụ Hồ Tây rảnh và không có phiên đang chạy. Test dùng vị trí Hà Nội giả lập để tính và xóa tuyến, tạo phiên trên dev và một lệnh nạp bị hủy, kiểm tra quyền admin và chụp ảnh nếu được cấu hình. Trình duyệt chạy với hồ sơ tạm. Nếu thông tin tài khoản khác mặc định, đặt `DEMO_USERNAME`, `DEMO_PASSWORD`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` cho tiến trình chạy test.
+Cài Playwright cho Python và Microsoft Edge. Chạy `python tests/smoke/browser_ui.py` trên stack dev với tài khoản mẫu user và admin, trụ Hồ Tây rảnh và không có phiên đang chạy. Test dùng vị trí Hà Nội giả lập, kiểm tra tuyến, mất mạng mô phỏng, ngữ cảnh đăng nhập, phiên sạc, lịch sử, nạp hủy, đặt/hủy lịch trên viewport 375 px, quyền admin, dữ liệu sai, báo sự cố và mở lại trụ. Test tạo dữ liệu thử trên dev và chụp ảnh nếu cấu hình. Trình duyệt chạy với hồ sơ tạm. Nếu thông tin tài khoản khác mặc định, đặt `DEMO_USERNAME`, `DEMO_PASSWORD`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` cho tiến trình chạy test.
 
 Khi chạy bằng Chromium của Playwright, đặt `CSMS_BROWSER_CHANNEL` thành chuỗi rỗng. Dùng `CSMS_UI_URL` nếu giao diện dev có địa chỉ khác. URL trả về từ gateway và URL thanh toán phải mở được từ trình duyệt. Đặt `CSMS_EVIDENCE_DIR` thành thư mục đầu ra nếu cần chụp ảnh trong lúc smoke test. Xem [nội dung từng ảnh](../docs/evidence/README.md).
 

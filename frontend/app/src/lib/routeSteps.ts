@@ -38,5 +38,5 @@ export function routeDisplaySteps(steps: RouteStep[], totalMeters: number): Rout
 
 export function formatRouteDistance(meters: number): string {
     const rounded = Math.round(meters)
-    return rounded >= 1000 ? (rounded / 1000).toFixed(3) + ' km' : rounded + ' m'
+    return rounded >= 1000 ? new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(rounded / 1000) + ' km' : rounded + ' m'
 }

@@ -18,7 +18,7 @@ test('includes every unnamed segment in the adjacent named roads', () => {
         { name: 'Đường B', distance_m: 1006 },
     ])
     assert.equal(displayed.reduce((sum, step) => sum + step.distance_m, 0), Math.round(total))
-    assert.equal(formatRouteDistance(total), '1.237 km')
+    assert.equal(formatRouteDistance(total), '1,237 km')
 })
 
 test('keeps the distance for routes without named roads', () => {

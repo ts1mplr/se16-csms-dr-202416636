@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ApiError, api, errorMessage } from '../api/client'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ApiError, api, errorMessage, getToken } from '../api/client'
 import type { Charger, MapPoint, SessionInfo, Station, StationDetail, StationRoute } from '../api/types'
 import ChargerCard from '../components/ChargerCard'
 import ReservationDialog from '../components/ReservationDialog'
+import Modal from '../components/Modal'
+import SessionReceipt from '../components/SessionReceipt'
 import StationMap from '../components/StationMap'
 import { useAuth } from '../context/AuthContext'
 import { usePolling } from '../hooks/usePolling'
 import type { StoredSession } from '../lib/activeSession'
-import { formatDuration, formatTime, formatVnd } from '../lib/format'
+import { formatDuration, formatDateTime, formatVnd } from '../lib/format'
 import { formatRouteDistance, routeDisplaySteps } from '../lib/routeSteps'
 
 interface Flash {
@@ -21,15 +23,21 @@ export default function MapPage() {
     const navigate = useNavigate()
 
     const [stations, setStations] = useState<Station[]>([])
+    const stationsRequest = useRef(0)
     const [coords, setCoords] = useState<GeolocationCoordinates | null>(null)
     const [query, setQuery] = useState('')
-    const [selectedId, setSelectedId] = useState<number | null>(null)
+    const [params, setParams] = useSearchParams()
+    const stationParam = Number(params.get("station"))
+    const selectedId = Number.isSafeInteger(stationParam) && stationParam > 0 ? stationParam : null
+    const setSelectedId = (id: number | null) => setParams(id ? { station: String(id) } : {}, { replace: true })
     const [detail, setDetail] = useState<StationDetail | null>(null)
+    const detailRequest = useRef(0)
     const [flash, setFlash] = useState<Flash | null>(null)
     const [busyCharger, setBusyCharger] = useState<number | null>(null)
     const [reserveTarget, setReserveTarget] = useState<Charger | null>(null)
     const [active, setActive] = useState<StoredSession | null>(null)
     const [bill, setBill] = useState<SessionInfo | null>(null)
+    const [confirmStop, setConfirmStop] = useState(false)
     const [now, setNow] = useState(() => Date.now())
     const [routeOrigin, setRouteOrigin] = useState<MapPoint | null>(null)
     const [pickingOrigin, setPickingOrigin] = useState(false)
@@ -67,19 +75,20 @@ export default function MapPage() {
     }, [])
 
     useEffect(() => {
-        if (!flash) return
+        if (flash?.kind !== 'success') return
         const timer = window.setTimeout(() => setFlash(null), 6000)
         return () => window.clearTimeout(timer)
     }, [flash])
 
     const fetchStations = useCallback(async () => {
+        const request = ++stationsRequest.current
         try {
             let suffix = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : ''
             if (coords) suffix += (suffix ? '&' : '?') + 'lat=' + coords.latitude + '&lon=' + coords.longitude
             const data = await api<Station[]>(`/stations${suffix}`)
-            setStations(data)
+            if (request === stationsRequest.current) setStations(data)
         } catch (error) {
-            setFlash({ kind: 'error', text: errorMessage(error) })
+            if (request === stationsRequest.current) setFlash({ kind: 'error', text: errorMessage(error) })
         }
     }, [query, coords])
 
@@ -103,70 +112,78 @@ export default function MapPage() {
                         stationAddress: current.station_address ?? '',
                         startTime: current.start_time,
                         pricePerHour: current.price_per_hour ?? 0,
+                        deadline: current.deadline,
+                        deadlineReason: current.deadline_reason,
                     }
                     setActive(stored)
                 }
             })
-            .catch(() => undefined)
+            .catch(error => { if (!cancelled) setFlash({ kind: 'error', text: errorMessage(error) }) })
         return () => {
             cancelled = true
         }
     }, [user?.id])
 
-    useEffect(() => {
-        const timer = window.setTimeout(() => {
-            void fetchStations()
-        }, 250)
-        return () => window.clearTimeout(timer)
-    }, [fetchStations])
-
     usePolling(fetchStations, 10000)
+    useEffect(() => () => { stationsRequest.current++ }, [fetchStations])
 
     const fetchDetail = useCallback(async () => {
+        const request = ++detailRequest.current
         if (selectedId === null) {
             setDetail(null)
             return
         }
         try {
             const data = await api<StationDetail>(`/stations/${selectedId}`)
-            setDetail(data)
+            if (request === detailRequest.current) setDetail(data)
 
         } catch (error) {
-            setFlash({ kind: 'error', text: errorMessage(error) })
+            if (request === detailRequest.current) setFlash({ kind: 'error', text: errorMessage(error) })
         }
-    }, [selectedId, refresh])
+    }, [selectedId, user?.id])
 
     usePolling(fetchDetail, 5000, selectedId !== null)
+    useEffect(() => {
+        return () => { detailRequest.current++ }
+    }, [selectedId, user?.id])
 
     const selectedStation = useMemo<Station | null>(() => {
         if (selectedId === null) return null
-        return stations.find((station) => station.id === selectedId) ?? detail?.station ?? null
+        return detail?.station.id === selectedId ? detail.station : stations.find(station => station.id === selectedId) ?? null
     }, [selectedId, stations, detail])
 
+    const activeId = active?.id
     const checkSession = useCallback(async () => {
-        if (!active || !user) return
+        if (!activeId || !user) return
+        const token = getToken()
         try {
-            const info = await api<SessionInfo>('/sessions/' + active.id)
+            const info = await api<SessionInfo>('/sessions/' + activeId)
+            if (getToken() !== token) return
             if (info.status === 'completed') {
                 setBill(info)
+                setFlash(null)
+                setConfirmStop(false)
                 setActive(null)
                 await refresh()
+                await fetchDetail()
+            } else {
+                setActive(previous => previous?.id === info.id ? { ...previous, deadline: info.deadline, deadlineReason: info.deadline_reason } : previous)
             }
         } catch (error) {
             setFlash({ kind: 'error', text: errorMessage(error) })
         }
-    }, [active, user, refresh])
+    }, [activeId, user?.id, refresh, fetchDetail])
     usePolling(checkSession, 3000, Boolean(active && user))
 
     const activeElapsedSeconds = active
-        ? (now - new Date(active.startTime).getTime()) / 1000
+        ? Math.max(0, Math.floor((Math.min(now, active.deadline ? Date.parse(active.deadline) : now) - Date.parse(active.startTime)) / 1000))
         : 0
     const activeEstimate = active
         ? Math.max(0, ((activeElapsedSeconds - (user?.bonus_seconds ?? 0)) / 3600) * active.pricePerHour)
         : 0
 
     const handleStart = async (charger: Charger) => {
-        if (!user) return navigate("/login")
+        if (!user) return navigate('/login' + (selectedId ? '?station=' + selectedId : ''))
         if (active) {
             setFlash({
                 kind: 'error',
@@ -188,9 +205,11 @@ export default function MapPage() {
                 stationAddress: session.station_address ?? selectedStation?.address ?? '',
                 startTime: session.start_time,
                 pricePerHour: session.price_per_hour ?? selectedStation?.price_per_hour ?? 0,
+                deadline: session.deadline,
+                deadlineReason: session.deadline_reason,
             }
             setActive(stored)
-            setFlash({ kind: 'success', text: 'Đã bắt đầu phiên sạc.' })
+            setFlash({ kind: 'success', text: 'Đã bắt đầu phiên sạc.' + (session.deadline ? ' Giờ dừng dự kiến: ' + formatDateTime(session.deadline) + '.' : '') })
             await fetchDetail()
         } catch (error) {
             setFlash({ kind: 'error', text: errorMessage(error) })
@@ -202,6 +221,7 @@ export default function MapPage() {
 
     const handleStop = async () => {
         if (!active) return
+        setConfirmStop(false)
         setBusyCharger(active.chargerId)
         try {
             const session = await api<SessionInfo>(`/sessions/${active.id}/stop`, {
@@ -209,6 +229,7 @@ export default function MapPage() {
             })
             setActive(null)
             setBill(session)
+            setFlash(null)
             await refresh()
             await fetchDetail()
         } catch (error) {
@@ -232,7 +253,7 @@ export default function MapPage() {
 
     const handleReserve = (charger: Charger) => {
         if (!user) {
-            navigate('/login')
+            navigate('/login' + (selectedId ? '?station=' + selectedId : ''))
             return
         }
         setReserveTarget(charger)
@@ -244,7 +265,7 @@ export default function MapPage() {
     }
 
     return (
-        <div className="relative flex h-[calc(100vh-4rem)] flex-col lg:flex-row">
+        <div className="relative flex h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-4rem)] flex-col lg:flex-row">
             <div className="relative h-64 flex-none lg:h-auto lg:flex-1">
                 <StationMap
                     stations={stations}
@@ -261,12 +282,14 @@ export default function MapPage() {
 
                 {flash && (
                     <div
+                        role={flash.kind === 'error' ? 'alert' : 'status'}
                         className={`absolute left-1/2 top-4 z-30 w-[min(92%,32rem)] -translate-x-1/2 rounded-xl px-4 py-3 text-sm shadow-lg ${flash.kind === 'error'
                                 ? 'bg-rose-600 text-white'
                                 : 'bg-emerald-600 text-white'
                             }`}
                     >
                         {flash.text}
+                        <button type="button" className="ml-2 underline" onClick={() => setFlash(null)}>Đóng</button>
                     </div>
                 )}
             </div>
@@ -290,11 +313,11 @@ export default function MapPage() {
                     </label>
                     <button className="mt-2 text-sm text-sky-700" onClick={() => {
                         if (coords) return setCoords(null)
-                        if (!navigator.geolocation) return window.alert('Trình duyệt không hỗ trợ định vị.')
+                        if (!navigator.geolocation) return setFlash({ kind: 'error', text: 'Trình duyệt không hỗ trợ định vị.' })
                         navigator.geolocation.getCurrentPosition(p => {
                             setSelectedId(null)
                             setCoords(p.coords)
-                        }, () => window.alert('Không xác định được vị trí. Hãy tìm theo địa chỉ.'))
+                        }, () => setFlash({ kind: 'error', text: 'Không xác định được vị trí. Hãy tìm theo địa chỉ.' }))
                     }}>{coords ? 'Bỏ sắp xếp theo vị trí' : 'Tìm trạm gần tôi'}</button>
 
                     {active && (
@@ -310,10 +333,11 @@ export default function MapPage() {
                             <p className="mt-1 text-xs text-amber-700">
                                 {active.stationAddress} · tạm tính {formatVnd(activeEstimate)}
                             </p>
+                            {active.deadline && <p className="mt-1 text-sm font-semibold text-amber-900">Dự kiến dừng lúc {formatDateTime(active.deadline)} · {active.deadlineReason === 'handover' ? 'Đến lượt đặt tiếp theo' : 'Hết nguồn chi trả'}</p>}
                             <div className="mt-2 flex gap-2">
                                 <button
                                     type="button"
-                                    onClick={handleStop}
+                                    onClick={() => setConfirmStop(true)}
                                     disabled={busyCharger !== null}
                                     className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
                                 >
@@ -365,7 +389,7 @@ export default function MapPage() {
                                 </>}
                             </section>
 
-                            {detail ? (
+                            {detail?.station.id === selectedId ? (
                                 <div className="space-y-3">
                                     {detail.chargers.map((charger) => (
                                         <ChargerCard
@@ -377,7 +401,7 @@ export default function MapPage() {
                                             isLoggedIn={Boolean(user)}
                                             onReserve={handleReserve}
                                             onStart={handleStart}
-                                            onStop={handleStop}
+                                            onStop={() => setConfirmStop(true)}
                                         />
                                     ))}
                                     {detail.chargers.length === 0 && (
@@ -429,7 +453,7 @@ export default function MapPage() {
 
             {reserveTarget && selectedStation && (
                 <ReservationDialog
-                    charger={reserveTarget}
+                    charger={detail?.chargers.find(c => c.id === reserveTarget.id) ?? reserveTarget}
                     station={selectedStation}
                     onClose={() => setReserveTarget(null)}
                     onCreated={() => {
@@ -439,38 +463,11 @@ export default function MapPage() {
                 />
             )}
 
-            {bill && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                    <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-                        <h2 className="text-lg font-semibold">Hoá đơn phiên sạc</h2>
-                        <dl className="mt-4 space-y-2 text-sm">
-                            <div className="flex justify-between">
-                                <dt className="text-slate-500">Trụ</dt>
-                                <dd className="font-medium">{bill.charger_code ?? '—'}</dd>
-                            </div>
-                            <div className="flex justify-between">
-                                <dt className="text-slate-500">Bắt đầu</dt>
-                                <dd>{formatTime(bill.start_time)}</dd>
-                            </div>
-                            <div className="flex justify-between">
-                                <dt className="text-slate-500">Kết thúc</dt>
-                                <dd>{formatTime(bill.end_time)}</dd>
-                            </div>
-                            <div className="flex justify-between border-t border-slate-200 pt-2 text-base">
-                                <dt className="font-medium text-slate-600">Tổng tiền</dt>
-                                <dd className="font-bold text-slate-900">{formatVnd(bill.total_amount)} · Hoàn {formatVnd(bill.refund_amount)}<br />{bill.reason === "fault" ? "Sự cố · Miễn phí và bảo toàn thưởng" : "Thưởng đã dùng " + formatDuration(bill.used_bonus) + " · Nhận " + formatDuration(bill.earned_bonus)}</dd>
-                            </div>
-                        </dl>
-                        <button
-                            type="button"
-                            onClick={() => setBill(null)}
-                            className="mt-5 w-full rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700"
-                        >
-                            Đóng
-                        </button>
-                    </div>
-                </div>
-            )}
+            {confirmStop && active && <Modal title="Xác nhận kết thúc phiên" onClose={() => setConfirmStop(false)}>
+                <p className="mt-4 text-sm">Trụ {active.chargerCode}. Phí tạm tính {formatVnd(activeEstimate)}. Hệ thống sẽ quyết toán theo thời điểm kết thúc thực tế.</p>
+                <button type="button" onClick={handleStop} disabled={busyCharger !== null} className="mt-5 w-full rounded-lg bg-rose-600 px-4 py-2 font-semibold text-white">Xác nhận kết thúc</button>
+            </Modal>}
+            {bill && <SessionReceipt session={bill} onClose={() => setBill(null)} />}
         </div>
     )
 }

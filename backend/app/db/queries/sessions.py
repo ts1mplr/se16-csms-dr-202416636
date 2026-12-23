@@ -6,7 +6,7 @@ from decimal import Decimal
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...models import Charger, ChargingSession, Station
+from ...models import Charger, ChargingSession, Reservation, Station
 
 
 async def get_session(
@@ -69,11 +69,12 @@ async def list_user_sessions_with_details(
                 ChargingSession,
                 Charger.code,
                 Station.address,
-                Station.price_per_hour,
+                func.coalesce(Reservation.deposit_amount, 0),
                 Charger.station_id,
             )
             .join(Charger, Charger.id == ChargingSession.charger_id)
             .join(Station, Station.id == Charger.station_id)
+            .outerjoin(Reservation, Reservation.id == ChargingSession.reservation_id)
             .where(ChargingSession.user_id == user_id)
             .order_by(ChargingSession.start_time.desc())
         )
@@ -90,10 +91,11 @@ async def list_all_sessions_with_details(
                 ChargingSession,
                 Charger.code,
                 Station.address,
-                Station.price_per_hour,
+                func.coalesce(Reservation.deposit_amount, 0),
             )
             .join(Charger, Charger.id == ChargingSession.charger_id)
             .join(Station, Station.id == Charger.station_id)
+            .outerjoin(Reservation, Reservation.id == ChargingSession.reservation_id)
             .order_by(ChargingSession.start_time.desc())
             .limit(limit)
         )

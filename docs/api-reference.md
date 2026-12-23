@@ -5,12 +5,14 @@
 | Phương thức và đường dẫn | Dữ liệu vào và kết quả chính |
 |---|---|
 | GET /api/stations | Vị trí hoặc địa chỉ. Trả trạm và giá. |
-| GET /api/stations/{id} | Trả trụ, trạng thái và lịch khả dụng. |
+| GET /api/stations/{id} | Trả trụ, trạng thái, lịch khả dụng và cờ reserved_for_me khi người gọi đã đăng nhập. |
 | GET /api/stations/{id}/route?lat=...&lon=... | Tính đường ngắn nhất bằng A*, trả tọa độ tuyến, khoảng cách theo mét và các đoạn đường. |
 | POST /api/reservations | Trụ, giờ bắt đầu và kết thúc. Trả mã lịch và cọc. |
 | POST /api/reservations/{id}/cancel | Kiểm tra chủ lịch, trả số tiền hoàn. |
 | POST /api/sessions/start | Mã trụ. Trả phiên và thời điểm dừng dự kiến. |
-| POST /api/sessions/{id}/stop | Trả biên nhận, phí, tiền hoàn và thưởng. |
+| POST /api/sessions/{id}/stop | Trả biên nhận, đơn giá lưu tại phiên, cọc, phí, thu thêm, tiền hoàn và thưởng. |
+| GET /api/sessions/{id} | Chỉ chủ phiên nhận chi tiết, 404 khi không tồn tại hoặc thuộc người khác. |
+| GET /api/sessions/me | Lịch sử phiên và thông tin mốc dừng nếu có phiên đang chạy. |
 | POST /api/wallet/topup | Số tiền. Trả mã lệnh và địa chỉ thanh toán. |
 | POST /api/wallet/webhook | Nhận xác nhận từ cổng, xử lý một lần. |
 | GET /api/wallet/payments | Lịch sử giao dịch của người đăng nhập. |
@@ -18,15 +20,15 @@
 | POST /api/admin/chargers/{id}/status | Quản trị viên đổi tình trạng và ghi lý do. |
 | PATCH /api/chargers/{id} | Quản trị viên cập nhật trạng thái trụ qua cùng bộ xử lý. |
 
-[OpenAPI chạy tại máy dev](http://localhost:8000/api/docs) mô tả cả các thao tác quản trị. Đăng ký hoặc đăng nhập qua POST /api/auth/register và /api/auth/login với username, password. Dùng access_token làm Bearer token. GET /api/auth/me trả số dư và hai bộ đếm theo giây.
+[OpenAPI chạy tại máy dev](http://localhost:5173/api/docs) mô tả cả các thao tác quản trị. Đăng ký hoặc đăng nhập qua POST /api/auth/register và /api/auth/login với username, password. Dùng access_token làm Bearer token. GET /api/auth/me trả số dư và hai bộ đếm theo giây.
 
 - UC01 nhận q và cặp lat, lon tùy chọn. Kết quả có tọa độ được xếp từ gần đến xa.
-- UC02 nhận charger_id, start_time, end_time theo ISO 8601 có múi giờ. Mặc định đặt trước ít nhất một giờ, thời lượng 15 phút đến 24 giờ. Giới hạn này chỉ áp dụng cho lịch.
-- UC04 nhận charger_id. GET /api/sessions/{id} trả deadline dự kiến. Khi chốt, reason là manual, handover, funds hoặc fault.
-- UC06 nhận amount nguyên theo đồng. Trình duyệt mở url do backend cấp. Cổng gửi reference, amount, status và signature HMAC-SHA256 của reference:amount:status. Chỉ pending có thể chuyển sang kết quả cuối.
+- UC02 nhận charger_id, start_time, end_time theo ISO 8601 có múi giờ; từ chối thời điểm không có múi giờ. Mặc định đặt trước ít nhất một giờ, thời lượng 15 phút đến 24 giờ. Giới hạn này chỉ áp dụng cho lịch.
+- UC04 nhận charger_id. GET /api/sessions/{id} và GET /api/sessions/me trả deadline dự kiến cùng deadline_reason (funds hoặc handover) khi đang sạc. Khi chốt, reason là manual, handover, funds hoặc fault.
+- UC06 nhận amount nguyên theo đồng từ 1 đến 100.000.000. Trình duyệt mở url do backend cấp. Cổng gửi reference, amount, status và signature HMAC-SHA256 của reference:amount:status. Chỉ pending có thể chuyển sang kết quả cuối.
 - UC07 dùng GET /api/reservations/me, /api/sessions/me và hai API ví, thưởng trong bảng.
 - UC09 nhận status offline hoặc available cùng reason. POST /api/admin/chargers/{id}/status dùng cùng bộ xử lý.
-- Lỗi 401 khi chưa đăng nhập, 402 khi thiếu nguồn chi trả, 403 khi không có quyền, 409 khi xung đột và 422 khi dữ liệu sai.
+- Lỗi 401 khi chưa đăng nhập, 402 khi thiếu nguồn chi trả, 403 khi không có quyền, 409 khi xung đột và 422 khi dữ liệu sai. Lỗi kiểm tra dữ liệu trả JSON có detail là thông báo tiếng Việt; xung đột lịch trả khoảng giờ giao nhau và lỗi thiếu cọc nêu khoản tiền còn thiếu.
 
 ## Tuyến đường đến trạm
 

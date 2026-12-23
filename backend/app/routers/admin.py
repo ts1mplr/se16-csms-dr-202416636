@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 
 from ..db import queries, transaction
-from ..deps import CurrentAdmin, DbSession
+from ..deps import CurrentAdmin, DbSession, ResourceId
 from ..models import Charger
 from ..schemas import (
     AdminChargerIn,
@@ -21,6 +21,7 @@ from ..schemas import (
 )
 from ..services import charger_service, station_service
 from ..services.pricing import money
+from ..services.ticker import synchronize
 
 operations = APIRouter(prefix="/api", tags=["admin"])
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -73,7 +74,7 @@ async def list_stations(db: DbSession, _admin: CurrentAdmin) -> list[StationOut]
 
 @router.get("/stations/{station_id}", response_model=StationDetailOut)
 async def station_detail(
-    station_id: int, db: DbSession, _admin: CurrentAdmin
+    station_id: ResourceId, db: DbSession, _admin: CurrentAdmin
 ) -> StationDetailOut:
     station = await queries.stations.get_station(db, station_id)
     if station is None:
@@ -99,8 +100,9 @@ async def create_station(
 
 @router.put("/stations/{station_id}", response_model=StationOut)
 async def update_station(
-    station_id: int, payload: AdminStationIn, db: DbSession, _admin: CurrentAdmin
+    station_id: ResourceId, payload: AdminStationIn, db: DbSession, _admin: CurrentAdmin
 ) -> StationOut:
+    await synchronize(db)
     station = await queries.stations.get_station(db, station_id, for_update=True)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
@@ -117,7 +119,8 @@ async def update_station(
 
 
 @router.delete("/stations/{station_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_station(station_id: int, db: DbSession, _admin: CurrentAdmin) -> None:
+async def delete_station(station_id: ResourceId, db: DbSession, _admin: CurrentAdmin) -> None:
+    await synchronize(db)
     station = await queries.stations.get_station(db, station_id)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
@@ -137,8 +140,9 @@ async def delete_station(station_id: int, db: DbSession, _admin: CurrentAdmin) -
 # --------------------------------- Chargers --------------------------------
 @router.post("/stations/{station_id}/chargers", response_model=ChargerOut, status_code=201)
 async def create_charger(
-    station_id: int, payload: AdminChargerIn, db: DbSession, _admin: CurrentAdmin
+    station_id: ResourceId, payload: AdminChargerIn, db: DbSession, _admin: CurrentAdmin
 ) -> ChargerOut:
+    await synchronize(db)
     station = await queries.stations.get_station(db, station_id, for_update=True)
     if station is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trạm sạc.")
@@ -156,8 +160,9 @@ async def create_charger(
 
 @router.put("/chargers/{charger_id}", response_model=ChargerOut)
 async def update_charger(
-    charger_id: int, payload: AdminChargerIn, db: DbSession, _admin: CurrentAdmin
+    charger_id: ResourceId, payload: AdminChargerIn, db: DbSession, _admin: CurrentAdmin
 ) -> ChargerOut:
+    await synchronize(db)
     charger = await queries.chargers.get_charger(db, charger_id, for_update=True)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
@@ -175,7 +180,8 @@ async def update_charger(
 
 
 @router.delete("/chargers/{charger_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_charger(charger_id: int, db: DbSession, _admin: CurrentAdmin) -> None:
+async def delete_charger(charger_id: ResourceId, db: DbSession, _admin: CurrentAdmin) -> None:
+    await synchronize(db)
     charger = await queries.chargers.get_charger(db, charger_id)
     if charger is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy trụ sạc.")
@@ -193,7 +199,7 @@ async def delete_charger(charger_id: int, db: DbSession, _admin: CurrentAdmin) -
 @operations.patch("/chargers/{charger_id}")
 @router.post("/chargers/{charger_id}/status", response_model=dict[str, Any])
 async def change_charger_status(
-    charger_id: int, payload: ChargerStatusIn, db: DbSession, _admin: CurrentAdmin
+    charger_id: ResourceId, payload: ChargerStatusIn, db: DbSession, _admin: CurrentAdmin
 ) -> dict[str, Any]:
     if payload.status == "offline":
         charger, stopped, refunded = await charger_service.set_offline(db, charger_id, payload.reason)
@@ -222,9 +228,10 @@ async def list_sessions(
                 "charger_code": code,
                 "station_address": address,
                 "price_per_hour": float(session.price_per_hour),
+                "deposit_amount": float(deposit),
             }
         )
-        for session, code, address, price in rows
+        for session, code, address, deposit in rows
     ]
 
 

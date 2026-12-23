@@ -1,5 +1,5 @@
 import type { Charger } from '../api/types'
-import { formatTime, formatVnd } from '../lib/format'
+import { formatDateTime, formatVnd, nextBookingWindow } from '../lib/format'
 import StatusBadge from './StatusBadge'
 
 interface Props {
@@ -23,8 +23,9 @@ export default function ChargerCard({
     onStart,
     onStop,
 }: Props) {
-    const canStart = charger.status !== 'offline' && !charger.is_charging
+    const canStart = charger.status !== 'offline' && !charger.is_charging && (!charger.reserved_now || charger.reserved_for_me)
 
+    const nextWindow = nextBookingWindow(charger.reservations ?? [])
     return (
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-start justify-between gap-2">
@@ -37,7 +38,7 @@ export default function ChargerCard({
 
             {charger.active_session && (
                 <p className="mt-2 text-xs text-amber-600">
-                    Phiên bắt đầu lúc {formatTime(charger.active_session.start_time)}
+                    Phiên bắt đầu lúc {formatDateTime(charger.active_session.start_time)}
 
                 </p>
             )}
@@ -48,17 +49,19 @@ export default function ChargerCard({
                     <ul className="mt-1 space-y-0.5">
                         {charger.reservations.map((res) => (
                             <li key={res.id}>
-                                {formatTime(res.start_time)} – {formatTime(res.end_time)}
+                                {formatDateTime(res.start_time)} – {formatDateTime(res.end_time)}
                             </li>
                         ))}
                     </ul>
                 </div>
             )}
 
+            {charger.status !== 'offline' && (charger.is_charging || charger.reserved_now) &&
+                <p className="mt-2 text-xs text-slate-600">Khung đặt trước dự kiến từ {formatDateTime(nextWindow.start.toISOString())} (tối thiểu 15 phút).</p>}
             {charger.next_reservation && !charger.reserved_now && (
-                <p className="mt-2 text-sm text-sky-700">Bàn giao lúc {formatTime(charger.next_reservation.start_time)}</p>
+                <p className="mt-2 text-sm text-sky-700">Bàn giao lúc {formatDateTime(charger.next_reservation.start_time)}</p>
             )}
-            {charger.reserved_now && !isMine && !charger.is_charging && (
+            {charger.reserved_now && !charger.reserved_for_me && !isMine && !charger.is_charging && (
                 <p className="mt-2 text-xs text-sky-700">
                     Trụ đang được giữ cho người đặt trước, người khác không thể bắt đầu sạc.
                 </p>

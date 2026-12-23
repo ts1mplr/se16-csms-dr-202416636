@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from ..db import queries
-from ..deps import CurrentUser, DbSession
+from ..deps import CurrentUser, DbSession, ResourceId
 from ..models import Reservation
 from ..schemas import ReservationCreateIn, ReservationOut
 from ..services import reservation_service
@@ -52,7 +52,7 @@ async def my_reservations(
 
 @router.post("/{reservation_id}/cancel", response_model=ReservationOut)
 async def cancel_reservation(
-    reservation_id: int, db: DbSession, current_user: CurrentUser
+    reservation_id: ResourceId, db: DbSession, current_user: CurrentUser
 ) -> ReservationOut:
     reservation, _balance = await reservation_service.cancel_reservation(
         db, current_user, reservation_id

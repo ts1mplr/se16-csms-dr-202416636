@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { errorMessage } from '../api/client'
 import { useAuth } from '../context/AuthContext'
+import Modal from './Modal'
 import { formatVnd } from '../lib/format'
 
 interface Props {
@@ -23,8 +24,8 @@ export default function TopUpDialog({ open, onClose }: Props) {
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         const value = Number(amount)
-        if (!Number.isInteger(value) || value <= 0) {
-            setError('Số tiền nạp phải là số nguyên lớn hơn 0.')
+        if (!Number.isInteger(value) || value <= 0 || value > 100000000) {
+            setError('Số tiền nạp phải là số nguyên từ 1 đến 100.000.000 ₫.')
             return
         }
         setBusy(true)
@@ -41,21 +42,8 @@ export default function TopUpDialog({ open, onClose }: Props) {
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-                <div className="flex items-start justify-between">
-                    <h2 className="text-lg font-semibold">Nạp tiền ví giả lập</h2>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-md px-2 py-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                        aria-label="Đóng"
-                    >
-                        ✕
-                    </button>
-                </div>
-
-                <form className="mt-4 space-y-4" onSubmit={handleSubmit}>
+        <Modal title="Nạp tiền ví giả lập" onClose={() => { if (!busy) onClose() }}>
+                <form noValidate className="mt-4 space-y-4" onSubmit={handleSubmit}>
                     <div className="grid grid-cols-2 gap-2">
                         {PRESETS.map((preset) => (
                             <button
@@ -77,6 +65,7 @@ export default function TopUpDialog({ open, onClose }: Props) {
                         <input
                             type="number"
                             min={1}
+                            max={100000000}
                             step={1}
                             value={amount}
                             onChange={(event) => setAmount(event.target.value)}
@@ -84,7 +73,7 @@ export default function TopUpDialog({ open, onClose }: Props) {
                         />
                     </label>
 
-                    {error && <p className="text-sm text-rose-600">{error}</p>}
+                    {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
                     {message && <p className="text-sm text-emerald-600">{message}</p>}
 
                     <div className="flex justify-end gap-2">
@@ -104,7 +93,6 @@ export default function TopUpDialog({ open, onClose }: Props) {
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
+        </Modal>
     )
 }
