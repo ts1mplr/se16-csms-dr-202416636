@@ -44,8 +44,10 @@ async def set_offline(db: AsyncSession, charger_id: int, reason: str) -> tuple[C
             db, charger.id, for_update=True
         )
         if session is not None:
-            refunded_reservations += int(session.reservation_id is not None)
             await settle_session(db, charger, session, now, free_of_charge=True)
+            refunded_reservations += int(
+                session.reservation_id is not None and session.refund_amount > 0
+            )
             stopped_sessions = 1
 
         reservations = await queries.reservations.list_booked_by_charger(
