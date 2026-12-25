@@ -41,10 +41,25 @@ export function toDateTimeInputValue(date: Date): string {
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+export const RESERVATION_STATUS_LABEL: Record<string, string> = {
+    booked: 'Đang giữ chỗ',
+    closed: 'Đã đóng',
+    cancelled: 'Đã hủy',
+    no_show: 'Không đến sạc (mất cọc)',
+    fault: 'Sự cố',
+}
+
+export function reservationStatusLabel(status: string): string {
+    return RESERVATION_STATUS_LABEL[status] ?? status
+}
+
 export function nextBookingWindow(reservations: { start_time: string; end_time: string }[], now = Date.now()) {
     let start = roundUpToNextHalfHour(new Date(now + 3600000)).getTime()
     let end = start + 3600000
-    for (const reservation of reservations) {
+    const sorted = [...reservations].sort(
+        (a, b) => Date.parse(a.start_time) - Date.parse(b.start_time),
+    )
+    for (const reservation of sorted) {
         const nextStart = Date.parse(reservation.start_time)
         const nextEnd = Date.parse(reservation.end_time)
         if (nextEnd <= start) continue

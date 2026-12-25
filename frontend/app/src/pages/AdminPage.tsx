@@ -14,7 +14,7 @@ import type {
 } from '../api/types'
 import { useDecision } from '../hooks/useDecision'
 import { usePolling } from '../hooks/usePolling'
-import { formatDateTime, formatVnd } from '../lib/format'
+import { formatDateTime, formatVnd, reservationStatusLabel } from '../lib/format'
 
 type Tab = 'stations' | 'sessions' | 'reservations' | 'payments'
 
@@ -670,7 +670,7 @@ export default function AdminPage() {
                                     <td className="py-2 pr-4">{formatVnd(reservation.deposit_amount)}</td>
                                     <td className="py-2 pr-4">{formatVnd(reservation.refund_amount)}</td>
                                     <td className="py-2 text-slate-600">
-                                        {reservation.status === 'booked' ? 'Đang giữ chỗ' : 'Đã đóng'}
+                                        {reservationStatusLabel(reservation.status)}
                                     </td>
                                 </tr>
                             ))}

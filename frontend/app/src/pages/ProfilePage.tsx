@@ -8,14 +8,10 @@ import TopUpDialog from '../components/TopUpDialog'
 import { useAuth } from '../context/AuthContext'
 import { useDecision } from '../hooks/useDecision'
 import { usePolling } from '../hooks/usePolling'
-import { formatDateTime, formatDuration, formatVnd } from '../lib/format'
+import { RESERVATION_STATUS_LABEL, formatDateTime, formatDuration, formatVnd } from '../lib/format'
 
 const STATUS_LABEL: Record<string, string> = {
-    booked: 'Đang giữ chỗ',
-    closed: 'Đã đóng',
-    cancelled: 'Đã hủy',
-    no_show: 'Không đến sạc (mất cọc)',
-    fault: 'Sự cố',
+    ...RESERVATION_STATUS_LABEL,
     charging: 'Đang sạc',
     completed: 'Hoàn tất',
 }

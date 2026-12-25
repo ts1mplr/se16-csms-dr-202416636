@@ -43,7 +43,7 @@ async def create_user(
 
 async def add_balance(db: AsyncSession, user: User, amount: Decimal) -> User:
     """Cộng (hoặc trừ nếu âm) số dư ví; giá trị đã được chuẩn hoá bởi caller."""
-    user.balance = amount
+    user.balance += amount
     return user
 
 
